@@ -10,3 +10,4 @@ data/*
 # Model weights
 *.pt
 *.pth
+.env
