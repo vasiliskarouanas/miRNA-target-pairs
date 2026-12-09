@@ -1,0 +1,199 @@
+"""Tests for src/data.py.
+
+All tests are offline (small made-up tables), except the last group, which
+runs only if the train file is already in data/.
+"""
+import hashlib
+import random
+import urllib.request
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from src import data
+
+
+def make_table(n=10):
+    """A small valid table: n different miRNA+gene pairs, labels 0/1 alternating."""
+    rng = random.Random(0)
+    rows = []
+    for i in range(n):
+        mirna = "".join(rng.choice("ACGT") for _ in range(22))
+        gene = "".join(rng.choice("ACGT") for _ in range(50))
+        rows.append((mirna, gene, i % 2))
+    return pd.DataFrame(rows, columns=["noncodingRNA", "gene", "label"])
+
+
+# ---------- validity checks (offline) ----------
+
+def test_valid_table_passes():
+    result = data.validate_train(make_table())
+    assert list(result.columns) == data.INPUT_COLUMNS
+    assert pd.api.types.is_integer_dtype(result["label"])
+
+
+def test_other_columns_are_dropped():
+    df = make_table()
+    df["Nunique"] = 1
+    assert "Nunique" not in data.validate_train(df).columns
+
+
+def test_boolean_label_is_converted_to_int():
+    df = make_table()
+    df["label"] = df["label"].astype(bool)
+    result = data.validate_train(df)
+    assert pd.api.types.is_integer_dtype(result["label"])
+    assert set(result["label"]) == {0, 1}
+
+
+def set_first_row(column, value):
+    """Return a function that puts a bad value in the first row."""
+    def change(df):
+        df.loc[0, column] = value
+    return change
+
+
+def copy_row_1_into_row_0(df):
+    df.loc[0, ["noncodingRNA", "gene"]] = df.loc[1, ["noncodingRNA", "gene"]]
+
+
+def drop_gene_column(df):
+    df.drop(columns="gene", inplace=True)
+
+
+def make_one_class(df):
+    df["label"] = 0
+
+
+bad_tables = {
+    "missing column": (drop_gene_column, "missing columns"),
+    "empty gene (NaN)": (set_first_row("gene", None), "empty values"),
+    "label 2": (set_first_row("label", 2), "label is not 0 or 1"),
+    "only one class": (make_one_class, "both 0 and 1"),
+    "empty miRNA": (set_first_row("noncodingRNA", ""), "noncodingRNA length"),
+    "miRNA of 29 nt": (set_first_row("noncodingRNA", "A" * 29), "noncodingRNA length"),
+    "gene of 49 nt": (set_first_row("gene", "A" * 49), "gene length"),
+    "gene of 51 nt": (set_first_row("gene", "A" * 51), "gene length"),
+    "U in gene": (set_first_row("gene", "U" * 50), "gene has letters"),
+    "lowercase miRNA": (set_first_row("noncodingRNA", "a" * 22), "noncodingRNA has letters"),
+    "N in miRNA": (set_first_row("noncodingRNA", "N" + "A" * 21), "noncodingRNA has letters"),
+    "duplicate pair": (copy_row_1_into_row_0, "duplicate"),
+}
+
+
+@pytest.mark.parametrize("change, message", bad_tables.values(), ids=bad_tables.keys())
+def test_bad_table_is_rejected(change, message):
+    df = make_table()
+    change(df)
+    with pytest.raises(ValueError, match=message):
+        data.validate_train(df)
+
+
+def test_miRNA_of_1_and_28_nt_are_allowed():
+    df = make_table()
+    df.loc[0, "noncodingRNA"] = "A"
+    df.loc[1, "noncodingRNA"] = "C" * 28
+    data.validate_train(df)
+
+
+# ---------- download and md5 (offline, the download is replaced by a fake) ----------
+
+def fake_download(content):
+    def urlretrieve(url, filename):
+        Path(filename).write_bytes(content)
+    return urlretrieve
+
+
+def test_download_with_wrong_md5_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(urllib.request, "urlretrieve", fake_download(b"not the real file"))
+    with pytest.raises(ValueError, match="md5"):
+        data.download_train(tmp_path)
+    assert list(tmp_path.iterdir()) == []  # no bad file left behind
+
+
+def test_download_with_right_md5_is_saved(tmp_path, monkeypatch):
+    content = b"hello"
+    monkeypatch.setattr(data, "TRAIN_MD5", hashlib.md5(content).hexdigest())
+    monkeypatch.setattr(urllib.request, "urlretrieve", fake_download(content))
+    path = data.download_train(tmp_path)
+    assert path == tmp_path / data.TRAIN_FILE
+    assert path.read_bytes() == content
+
+
+def test_existing_file_with_right_md5_is_not_downloaded_again(tmp_path, monkeypatch):
+    content = b"hello"
+    (tmp_path / data.TRAIN_FILE).write_bytes(content)
+    monkeypatch.setattr(data, "TRAIN_MD5", hashlib.md5(content).hexdigest())
+
+    def must_not_be_called(url, filename):
+        raise AssertionError("downloaded again")
+
+    monkeypatch.setattr(urllib.request, "urlretrieve", must_not_be_called)
+    assert data.download_train(tmp_path) == tmp_path / data.TRAIN_FILE
+
+
+# ---------- answers file (offline) ----------
+
+def test_write_validation_answers(tmp_path):
+    validation = pd.DataFrame({
+        "sample_id": ["train_3", "train_7"],
+        "noncodingRNA": ["A", "C"],
+        "gene": ["A", "C"],
+        "label": [1, 0],
+    })
+    path = tmp_path / "some_model" / "validation_answers.csv"
+    data.write_validation_answers(validation, path)
+    assert path.read_text().splitlines() == ["sample_id,label", "train_3,1", "train_7,0"]
+
+
+# ---------- the real split (only if the train file is already in data/) ----------
+
+needs_train_file = pytest.mark.skipif(
+    not (data.DATA_DIR / data.TRAIN_FILE).exists(),
+    reason="train file is not in data/ (call get_split() once to download it)",
+)
+
+# sha256 of the validation sample_ids (train_<row>, joined by newlines).
+# This golden value was computed once from get_split(). It also equals the ids
+# picked by the notebook's groupby('label').sample(frac=0.20, random_state=42).
+# If this test fails, the shared validation set has changed: tell the team.
+EXPECTED_VALIDATION_SHA256 = "ee96ff0ce906bd4e48ffa1bf19a65be7bdd3ec787d906da19034c3c7617e533b"
+
+
+@pytest.fixture(scope="module")
+def real_data():
+    train, validation = data.get_split()
+    return data.load_train(), train, validation
+
+
+@needs_train_file
+def test_split_sizes(real_data):
+    everything, train, validation = real_data
+    assert len(train) + len(validation) == len(everything)
+    for label, count in everything["label"].value_counts().items():
+        assert (validation["label"] == label).sum() == round(0.20 * count)
+
+
+@needs_train_file
+def test_split_keeps_the_label_ratio(real_data):
+    everything, train, validation = real_data
+    share = everything["label"].mean()
+    assert abs(train["label"].mean() - share) < 0.001
+    assert abs(validation["label"].mean() - share) < 0.001
+
+
+@needs_train_file
+def test_sample_ids(real_data):
+    everything, train, validation = real_data
+    assert list(validation.columns) == ["sample_id", "noncodingRNA", "gene", "label"]
+    assert validation["sample_id"].str.startswith("train_").all()
+    assert not set(train["sample_id"]) & set(validation["sample_id"])
+    assert set(train["sample_id"]) | set(validation["sample_id"]) == set(everything["sample_id"])
+
+
+@needs_train_file
+def test_validation_ids_are_the_same_as_always(real_data):
+    _, _, validation = real_data
+    ids = "\n".join(validation["sample_id"])
+    assert hashlib.sha256(ids.encode()).hexdigest() == EXPECTED_VALIDATION_SHA256
