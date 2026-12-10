@@ -10,4 +10,7 @@ data/*
 # Model weights
 *.pt
 *.pth
+# Safety net: we do not save fitted models, but never commit one by accident
+*.pkl
+*.joblib
 .env
