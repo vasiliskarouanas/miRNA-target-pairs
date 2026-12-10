@@ -101,6 +101,40 @@ first, they are the main metrics for comparing models, then accuracy, balanced a
 log loss. It also saves them next to the predictions file: `<prefix>_predictions.csv` -> `<prefix>_metrics.json`
 (here `results/my_model/validation_metrics.json`). A predictions file with another name needs `--out <file.json>`.
 
+### 5. Seed table and baselines
+Both use only the shared split from `src/data.py`. Run them from the repository root, like the steps above.
+
+- `python -m src.seed_table` counts, on the **train set only**, how many pairs have each type of strongest canonical
+  seed match (8mer, 7mer-m8, 7mer-A1, 6mer, offset 6mer, none) and the share of label 1. It writes
+  `results/seed_table_train.csv`. The validation table is not used.
+- `python -m src.run_trees --model rule|logreg` runs one baseline:
+  - `rule`: probability of label 1 = share of label 1 in train among the pairs with / without a canonical seed match.
+  - `logreg`: logistic regression on the 5 canonical seed match flags (sklearn defaults, nothing tuned).
+
+  It prints the 5-fold CV inside train (seed 42), saves the scores of the folds in `results/<model>_A_canonical/cv_scores.csv`
+  and writes `validation_predictions.csv` and `validation_answers.csv` in the same folder. Then run the evaluator on them (step 4).
+
+Windows (PowerShell):
+```powershell
+python -m src.seed_table
+
+python -m src.run_trees --model rule
+python src\evaluate.py --predictions results\rule_A_canonical\validation_predictions.csv --answers results\rule_A_canonical\validation_answers.csv
+
+python -m src.run_trees --model logreg
+python src\evaluate.py --predictions results\logreg_A_canonical\validation_predictions.csv --answers results\logreg_A_canonical\validation_answers.csv
+```
+Linux / macOS:
+```bash
+python -m src.seed_table
+
+python -m src.run_trees --model rule
+python src/evaluate.py --predictions results/rule_A_canonical/validation_predictions.csv --answers results/rule_A_canonical/validation_answers.csv
+
+python -m src.run_trees --model logreg
+python src/evaluate.py --predictions results/logreg_A_canonical/validation_predictions.csv --answers results/logreg_A_canonical/validation_answers.csv
+```
+
 ### The test set is not evaluated before the models are frozen
 `src/data.py` has no test loader, and the evaluator refuses `sample_id` starting with `test_` unless `--allow-test`
 is given. Do not use that flag until both of us agree that the models are frozen (WORKFLOW.md, point 7).
