@@ -20,5 +20,6 @@ Rules for AI agents working in this repo. Team process (branches, PRs, reviews, 
 - Log each experiment in `NOTES.md` in the WORKFLOW.md format, in the same PR as the change.
 
 ## Git
-- Never merge PRs: the other team member reviews and merges.
+- Merge a PR only with the user's explicit permission at that moment, and never merge a PR that changes `src/data.py`, `src/evaluate.py` or `requirements.txt` without the other member's approval.
+- The approval must be a GitHub review with "Approve" on the PR. Before merging, check the changed files and the reviews with `gh pr view <number> --json files,reviews` and confirm that the other member's review state is `APPROVED`.
 - Commit and push only with the user's explicit permission.
