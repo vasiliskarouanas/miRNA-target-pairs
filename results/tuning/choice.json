@@ -1,0 +1,21 @@
+{
+  "rule": "largest site-grouped CV ROC-AUC; if it beats logreg_AB by less than 0.005, keep logreg_AB",
+  "best_by_cv": "xgb_AB_tuned",
+  "difference_to_reference": 0.005214874265076164,
+  "final_model": "xgb_AB_tuned",
+  "best_params": {
+    "xgb_AB_tuned": {
+      "subsample": 0.6,
+      "n_estimators": 100,
+      "min_child_weight": 10,
+      "max_depth": 3,
+      "learning_rate": 0.05,
+      "colsample_bytree": 0.9
+    },
+    "rf_AB_tuned": {
+      "min_samples_leaf": 10,
+      "max_features": 0.5,
+      "max_depth": 6
+    }
+  }
+}

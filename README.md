@@ -137,6 +137,16 @@ Both use only the shared split from `src/data.py`. Run them from the repository 
 - `python -m src.validation_seen_sites` is a one-time **report** (nothing is fitted, tuned or selected): the saved
   validation predictions of `logreg_AB` and `rf_ABC` split into rows whose site is also in train and rows with a new
   site. It reads the saved `results/logreg_AB/` and `results/rf_ABC/` and writes `results/validation_seen_sites/`.
+- `python -m src.tune_trees` is the light tuning of the random forest and XGBoost on A+B and the choice of the final
+  model (the protocol and the rule were written in `NOTES.md` before it was run). Random search with seed 42 (20 XGBoost
+  configs, 10 forest configs), chosen ONLY by the mean ROC-AUC of the site-grouped CV inside train (the folds of
+  `grouped_cv`). The best config of each model is fitted once on all train rows and evaluated once on validation with the
+  shared evaluator (`results/rf_AB_tuned/`, `results/xgb_AB_tuned/`). It writes `results/tuning/` (every config of the
+  search, the CV of the 4 candidates `logreg_AB`, `rf_AB`, `rf_AB_tuned`, `xgb_AB_tuned`, the final table and
+  `choice.json` with the best settings and the chosen model). It needs the results of `run_trees --model logreg_ab`,
+  `--model rf_ab` and of `grouped_cv` (it checks that it gets exactly their site-grouped scores). About 2-3 minutes.
+  **Final model (frozen 2026-12-11): `xgb_AB_tuned`**, XGBoost on A+B with the settings in `results/tuning/choice.json`;
+  its gain over `logreg_AB` is very small (see the last entry of `NOTES.md`).
 
 Windows (PowerShell):
 ```powershell
@@ -159,6 +169,7 @@ python -m src.grouped_cv
 python -m src.group_b_parts
 python -m src.group_c_checks
 python -m src.validation_seen_sites
+python -m src.tune_trees
 ```
 Linux / macOS:
 ```bash
@@ -181,6 +192,7 @@ python -m src.grouped_cv
 python -m src.group_b_parts
 python -m src.group_c_checks
 python -m src.validation_seen_sites
+python -m src.tune_trees
 ```
 
 ### The test set is not evaluated before the models are frozen
