@@ -1,8 +1,10 @@
 """Tests for src/data.py.
 
-All tests are offline (small made-up tables), except the last group, which
-runs only if the train file is already in data/.
+All tests are offline (small made-up tables, fake downloads), except the group
+"the real split", which runs only if the train file is already in data/. The
+official test file is never downloaded by these tests.
 """
+import gzip
 import hashlib
 import random
 import urllib.request
@@ -197,3 +199,117 @@ def test_validation_ids_are_the_same_as_always(real_data):
     _, _, validation = real_data
     ids = "\n".join(validation["sample_id"])
     assert hashlib.sha256(ids.encode()).hexdigest() == EXPECTED_VALIDATION_SHA256
+
+
+# ---------- the official test file (offline, the download is replaced by a fake) ----------
+
+def test_test_file_constants_are_the_zenodo_record():
+    # values copied from https://zenodo.org/records/20540907 (also in its API, /api/records/20540907)
+    assert data.TEST_FILE == "AGO2_CLASH_Hejret2023_test.tsv.gz"
+    assert data.TEST_URL == "https://zenodo.org/records/20540907/files/AGO2_CLASH_Hejret2023_test.tsv.gz?download=1"
+    assert data.TEST_MD5 == "224fe08e101b6997ebae54090664c9f7"
+    assert data.TRAIN_MD5 == "55f1fbc97234cb3747ca7480b2ef70c6"   # the same page shows this one for train
+
+
+def gz_tsv(table):
+    """The bytes of a gzipped TSV file, like the Zenodo files (an extra Nunique column, which must never be read)."""
+    return gzip.compress(table.assign(Nunique=7).to_csv(sep="\t", index=False).encode())
+
+
+def make_test_table(n=6):
+    """n pairs that are NOT in make_table() (another random seed), labels alternating."""
+    rng = random.Random(1)
+    rows = [("".join(rng.choice("ACGT") for _ in range(21)), "".join(rng.choice("ACGT") for _ in range(50)), i % 2)
+            for i in range(n)]
+    return pd.DataFrame(rows, columns=["noncodingRNA", "gene", "label"])
+
+
+@pytest.fixture
+def fake_zenodo(monkeypatch):
+    """Serve fake train and test files by URL, with matching md5s; record every URL asked for."""
+    files = {}
+    asked = []
+
+    def serve(train, test):
+        files[data.TRAIN_URL] = gz_tsv(train)
+        files[data.TEST_URL] = gz_tsv(test)
+        monkeypatch.setattr(data, "TRAIN_MD5", hashlib.md5(files[data.TRAIN_URL]).hexdigest())
+        monkeypatch.setattr(data, "TEST_MD5", hashlib.md5(files[data.TEST_URL]).hexdigest())
+
+    def urlretrieve(url, filename):
+        asked.append(url)
+        Path(filename).write_bytes(files[url])
+
+    monkeypatch.setattr(urllib.request, "urlretrieve", urlretrieve)
+    return serve, asked
+
+
+def test_download_test_with_wrong_md5_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(urllib.request, "urlretrieve", fake_download(b"not the real file"))
+    with pytest.raises(ValueError, match="md5"):
+        data.download_test(tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_load_test(tmp_path, fake_zenodo):
+    serve, asked = fake_zenodo
+    train, test = make_table(10), make_test_table(6)
+    serve(train, test)
+    result = data.load_test(tmp_path)
+    assert list(result.columns) == ["sample_id", "noncodingRNA", "gene", "label"]   # Nunique is not read
+    assert result["sample_id"].tolist() == [f"test_{i}" for i in range(6)]
+    pd.testing.assert_frame_equal(result.drop(columns="sample_id"), test)
+    assert pd.api.types.is_integer_dtype(result["label"])
+    assert sorted(asked) == sorted([data.TEST_URL, data.TRAIN_URL])                 # train is read for the check
+    assert (tmp_path / data.TEST_FILE).exists()
+
+
+# Through a TSV file two cases are caught earlier, with another message: a missing column by read_csv
+# (usecols), and an empty miRNA is read back as an empty value (NaN). load_train behaves the same way.
+FILE_MESSAGES = {"missing column": "Usecols", "empty miRNA": "empty values"}
+
+
+@pytest.mark.parametrize("name", bad_tables.keys())
+def test_load_test_applies_the_same_checks_as_train(name, tmp_path, fake_zenodo):
+    change, message = bad_tables[name]
+    message = FILE_MESSAGES.get(name, message)
+    serve, _ = fake_zenodo
+    test = make_test_table(6)
+    change(test)
+    serve(make_table(10), test)
+    with pytest.raises(ValueError, match=message):
+        data.load_test(tmp_path)
+
+
+def test_load_test_refuses_a_pair_that_is_in_train(tmp_path, fake_zenodo):
+    serve, _ = fake_zenodo
+    train, test = make_table(10), make_test_table(6)
+    test.loc[2, ["noncodingRNA", "gene"]] = train.loc[5, ["noncodingRNA", "gene"]]
+    serve(train, test)
+    with pytest.raises(ValueError, match=r"1 rows: the \(noncodingRNA, gene\) pair"):
+        data.load_test(tmp_path)
+
+
+def test_shared_pairs_need_the_same_mirna_and_the_same_site():
+    train = pd.DataFrame({"noncodingRNA": ["AAA", "CCC"], "gene": ["G1", "G2"]})
+    # the same miRNA with another site, and the same site with another miRNA: allowed
+    data.check_no_shared_pairs(train, pd.DataFrame({"noncodingRNA": ["AAA", "TTT"], "gene": ["G2", "G1"]}))
+    with pytest.raises(ValueError, match="2 rows"):
+        data.check_no_shared_pairs(train, pd.DataFrame({"noncodingRNA": ["CCC", "AAA", "TTT"],
+                                                        "gene": ["G2", "G1", "G1"]}))
+
+
+def test_get_split_never_downloads_the_test_file(tmp_path, fake_zenodo):
+    serve, asked = fake_zenodo
+    serve(make_table(20), make_test_table(6))
+    data.get_split(tmp_path)
+    assert asked == [data.TRAIN_URL]
+    assert not (tmp_path / data.TEST_FILE).exists()
+
+
+def test_write_answers_for_a_test_table(tmp_path):
+    test = pd.DataFrame({"sample_id": ["test_0", "test_1"], "noncodingRNA": ["A", "C"], "gene": ["A", "C"],
+                         "label": [0, 1]})
+    path = tmp_path / "m" / "test_answers.csv"
+    data.write_answers(test, path)
+    assert path.read_text().splitlines() == ["sample_id,label", "test_0,0", "test_1,1"]

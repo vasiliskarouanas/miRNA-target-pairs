@@ -15,7 +15,8 @@ with one shared evaluation system.
 - 20% of the official training file is the validation set: `groupby('label').sample(frac=0.20, random_state=42)`,
   exactly as in the course notebook ("stratified by label, seed 42" means this). It is made once, in `src/data.py`
   (`get_split()`): 8140 rows -> 6512 train / 1628 validation.
-- The official test file is used **once**, at the very end, after the models are frozen. `src/data.py` does not download it.
+- The official test file is used **once**, at the very end, after the models are frozen. Only `data.load_test()`
+  downloads it (md5 checked against the Zenodo record), and only `src/final_test.py` calls that.
 
 ## Repository layout
 ```
@@ -196,8 +197,23 @@ python -m src.tune_trees
 ```
 
 ### The test set is not evaluated before the models are frozen
-`src/data.py` has no test loader, and the evaluator refuses `sample_id` starting with `test_` unless `--allow-test`
-is given. Do not use that flag until both of us agree that the models are frozen (WORKFLOW.md, point 7).
+The evaluator refuses `sample_id` starting with `test_` unless `--allow-test` is given. Do not use that flag, and do
+not call `data.load_test()`, until both of us agree that the models are frozen (WORKFLOW.md, point 7).
+
+### 6. Final evaluation on the official test set (ONCE, together)
+The protocol was written in `NOTES.md` before any run: main model `xgb_AB_tuned` (settings in
+`results/tuning/choice.json`), references `logreg_AB` and `rule_A_canonical`. Each is fitted only on the 6512 train
+rows of `get_split()` (not on the validation rows).
+```bash
+python -m src.final_test --confirm
+```
+Same command on all systems. Without `--confirm` it does nothing, and it refuses to run again if a
+`results/<model>/test_predictions.csv` of these models already exists. It downloads the test file with
+`data.load_test()` (md5 checked; same validity checks as train; `sample_id` = `test_<row>`; it stops if any
+(miRNA, site) pair of the test file is also in the official train file), writes `results/<model>/test_predictions.csv`
+and `test_answers.csv` for the three models, and runs the shared evaluator with `--allow-test` on each, which prints
+the table and writes `results/<model>/test_metrics.json`. At the end it prints ROC-AUC, PR-AUC and log loss of the
+three models side by side.
 
 ## Team
 | Member | GitHub | Main responsibility |
