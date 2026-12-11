@@ -25,7 +25,7 @@ _SEED_END = 8  # the seed ends at nt 8, so a miRNA needs at least 8 nt
 _COMPLEMENT = str.maketrans("ACGT", "TGCA")
 
 
-def _check_letters(seq, what):
+def check_letters(seq, what):
     """Raise ValueError if seq has letters other than A/C/G/T. We never fix input silently."""
     other = sorted(set(seq) - set("ACGT"))
     if other:
@@ -34,14 +34,14 @@ def _check_letters(seq, what):
 
 def revcomp(seq):
     """Reverse complement of a DNA string (the miRNA is written with T, not U)."""
-    _check_letters(seq, "sequence")
+    check_letters(seq, "sequence")
     return seq.translate(_COMPLEMENT)[::-1]
 
 
 def _seed_starts(mirna, site):
     """Start (0-based) of the leftmost match of each seed type in the site, or -1."""
-    _check_letters(mirna, "miRNA")
-    _check_letters(site, "site")
+    check_letters(mirna, "miRNA")
+    check_letters(site, "site")
     if len(mirna) < _SEED_END:
         raise ValueError(f"miRNA has {len(mirna)} nt, but the seed (nt 2-8) needs at least {_SEED_END}")
     nt_2_to_8 = revcomp(mirna[1:8])
