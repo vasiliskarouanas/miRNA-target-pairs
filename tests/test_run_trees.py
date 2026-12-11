@@ -206,6 +206,25 @@ def test_cross_validation_has_5_folds_and_is_repeatable(model_name, few_trees):
     pd.testing.assert_frame_equal(first, second)
 
 
+def test_cross_validation_with_given_splits_holds_out_exactly_those_rows():
+    table = make_table("train", 40)
+    x, labels = features_and_labels("logreg_ab", table)
+    splits = [(list(range(0, 20)), list(range(20, 40))), (list(range(20, 40)), list(range(0, 20)))]
+    cv = run_trees.cross_validate(run_trees.Logistic, x, labels, splits)
+    assert list(cv["fold"]) == [1, 2]
+    model = run_trees.Logistic().fit(x.iloc[0:20], labels.iloc[0:20])   # fold 1 by hand
+    expected = evaluate.calculate_metrics(labels.iloc[20:40], model.predict(x.iloc[20:40]))
+    assert cv["roc_auc"][0] == expected["roc_auc"] and cv["pr_auc"][0] == expected["pr_auc"]
+
+
+def test_cross_validation_without_splits_is_the_five_stratified_folds():
+    table = make_table("train", 100)
+    x, labels = features_and_labels("logreg_ab", table)
+    explicit = list(run_trees.make_folds().split(x, labels))
+    pd.testing.assert_frame_equal(run_trees.cross_validate(run_trees.Logistic, x, labels),
+                                  run_trees.cross_validate(run_trees.Logistic, x, labels, explicit))
+
+
 def test_all_models_use_the_same_folds():
     # the fold of each row only depends on the labels and the seed, never on the model or the features
     table = make_table("train", 100)

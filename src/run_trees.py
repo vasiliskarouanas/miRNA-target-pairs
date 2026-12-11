@@ -171,10 +171,16 @@ def make_folds():
     return StratifiedKFold(n_splits=N_FOLDS, shuffle=True, random_state=SEED)
 
 
-def cross_validate(model_class, x, labels):
-    """5-fold stratified CV (seed 42) on the given table. One row per fold: ROC-AUC, PR-AUC."""
+def cross_validate(model_class, x, labels, splits=None):
+    """CV on the given table. One row per fold: ROC-AUC, PR-AUC.
+
+    `splits` = a list of (fit_rows, held_rows), positions in `x` (src/grouped_cv.py makes the grouped ones).
+    The default is the 5 stratified folds (seed 42) that every model uses.
+    """
+    if splits is None:
+        splits = make_folds().split(x, labels)
     rows = []
-    for number, (fit_rows, held_rows) in enumerate(make_folds().split(x, labels), start=1):
+    for number, (fit_rows, held_rows) in enumerate(splits, start=1):
         model = model_class().fit(x.iloc[fit_rows], labels.iloc[fit_rows])
         held_labels = labels.iloc[held_rows]
         metrics = evaluate.calculate_metrics(held_labels, model.predict(x.iloc[held_rows]))
