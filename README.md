@@ -107,11 +107,16 @@ Both use only the shared split from `src/data.py`. Run them from the repository 
 - `python -m src.seed_table` counts, on the **train set only**, how many pairs have each type of strongest canonical
   seed match (8mer, 7mer-m8, 7mer-A1, 6mer, offset 6mer, none) and the share of label 1. It writes
   `results/seed_table_train.csv`. The validation table is not used.
-- `python -m src.run_trees --model rule|logreg` runs one baseline:
-  - `rule`: probability of label 1 = share of label 1 in train among the pairs with / without a canonical seed match.
-  - `logreg`: logistic regression on the 5 canonical seed match flags (sklearn defaults, nothing tuned).
+- `python -m src.run_trees --model <name>` runs one baseline or tree model on a group of features. Group A = the 5 canonical
+  seed match flags (`src/features.py`), B = non-canonical seeds and the best ungapped alignment of the miRNA on the site
+  (`src/pairing.py`), C = composition of the site (`src/composition.py`, a diagnostic only, see `NOTES.md`):
+  - `rule` (A): probability of label 1 = share of label 1 in train among the pairs with / without a canonical seed match.
+  - `logreg` (A): logistic regression on the 5 canonical seed match flags (sklearn defaults, nothing tuned).
+  - `logreg_ab` (A+B): the same logistic regression, with the 3 score columns standardized.
+  - `rf_a`, `rf_ab`, `rf_abc` (A, A+B, A+B+C): random forest, 500 trees, seed 42, every other setting is the sklearn default.
 
-  It prints the 5-fold CV inside train (seed 42), saves the scores of the folds in `results/<model>_A_canonical/cv_scores.csv`
+  It prints the 5-fold CV inside train (seed 42), saves the scores of the folds in `results/<folder>/cv_scores.csv`
+  (folders: `rule_A_canonical`, `logreg_A_canonical`, `logreg_AB`, `rf_A`, `rf_AB`, `rf_ABC`)
   and writes `validation_predictions.csv` and `validation_answers.csv` in the same folder. Then run the evaluator on them (step 4).
 
 Windows (PowerShell):
@@ -123,6 +128,9 @@ python src\evaluate.py --predictions results\rule_A_canonical\validation_predict
 
 python -m src.run_trees --model logreg
 python src\evaluate.py --predictions results\logreg_A_canonical\validation_predictions.csv --answers results\logreg_A_canonical\validation_answers.csv
+
+python -m src.run_trees --model logreg_ab
+python src\evaluate.py --predictions results\logreg_AB\validation_predictions.csv --answers results\logreg_AB\validation_answers.csv
 ```
 Linux / macOS:
 ```bash
@@ -133,6 +141,9 @@ python src/evaluate.py --predictions results/rule_A_canonical/validation_predict
 
 python -m src.run_trees --model logreg
 python src/evaluate.py --predictions results/logreg_A_canonical/validation_predictions.csv --answers results/logreg_A_canonical/validation_answers.csv
+
+python -m src.run_trees --model logreg_ab
+python src/evaluate.py --predictions results/logreg_AB/validation_predictions.csv --answers results/logreg_AB/validation_answers.csv
 ```
 
 ### The test set is not evaluated before the models are frozen
