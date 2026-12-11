@@ -1,0 +1,5 @@
+scheme,held_rows,identical_site_in_fit,similar_site_in_fit,same_mirna_in_fit
+normal,6512,4301,4402,6375
+site,6512,0,0,6380
+site_exact,6512,0,235,6375
+mirna,6512,4405,4498,0

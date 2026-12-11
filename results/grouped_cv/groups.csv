@@ -1,0 +1,4 @@
+scheme,groups,rows,singleton_groups,rows_in_larger_groups,largest_group_rows
+site,3504,6512,1511,5001,25
+site_exact,3598,6512,1616,4896,15
+mirna,419,6512,81,6431,339
