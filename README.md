@@ -118,6 +118,10 @@ Both use only the shared split from `src/data.py`. Run them from the repository 
   It prints the 5-fold CV inside train (seed 42), saves the scores of the folds in `results/<folder>/cv_scores.csv`
   (folders: `rule_A_canonical`, `logreg_A_canonical`, `logreg_AB`, `rf_A`, `rf_AB`, `rf_ABC`)
   and writes `validation_predictions.csv` and `validation_answers.csv` in the same folder. Then run the evaluator on them (step 4).
+- `python -m src.leakage_check` is a check on the **train set only** (the validation table is not used): how well the
+  label share of the other rows with the same site (or miRNA) predicts the label of a row, group C alone, and the paired
+  CV differences of the experiments above. It writes three small tables in `results/leakage_check/` and reads the
+  `cv_scores.csv` of the experiments, so run those first.
 
 Windows (PowerShell):
 ```powershell
@@ -131,6 +135,8 @@ python src\evaluate.py --predictions results\logreg_A_canonical\validation_predi
 
 python -m src.run_trees --model logreg_ab
 python src\evaluate.py --predictions results\logreg_AB\validation_predictions.csv --answers results\logreg_AB\validation_answers.csv
+
+python -m src.leakage_check
 ```
 Linux / macOS:
 ```bash
@@ -144,6 +150,8 @@ python src/evaluate.py --predictions results/logreg_A_canonical/validation_predi
 
 python -m src.run_trees --model logreg_ab
 python src/evaluate.py --predictions results/logreg_AB/validation_predictions.csv --answers results/logreg_AB/validation_answers.csv
+
+python -m src.leakage_check
 ```
 
 ### The test set is not evaluated before the models are frozen
