@@ -122,6 +122,21 @@ Both use only the shared split from `src/data.py`. Run them from the repository 
   label share of the other rows with the same site (or miRNA) predicts the label of a row, group C alone, and the paired
   CV differences of the experiments above. It writes three small tables in `results/leakage_check/` and reads the
   `cv_scores.csv` of the experiments, so run those first.
+- `python -m src.grouped_cv` is the grouped CV on the **train set only**: `rule_A_canonical`, `logreg_AB`, `rf_AB` and
+  `rf_ABC` with the normal CV next to the CV where whole groups are held out: `site` (similar sites are one group:
+  shifted by at most 5 nt, overlap of at least 45 nt, more than 90% equal letters), `site_exact` (identical sites, a check)
+  and `mirna` (identical miRNA). It writes `results/grouped_cv/` (scores per fold, a summary, paired differences, the
+  size of the groups and a check that the held-out rows really have no site / miRNA of their group in the fitting part)
+  and checks that the normal CV equals the saved `cv_scores.csv`, so run the `run_trees` experiments first.
+- `python -m src.group_b_parts` (train only) shows which part of group B does the work: the same logistic regression on
+  A, A + the non-canonical seed flags, A + `align_score`, A + the 3 alignment scores, A + B, and `align_score` alone,
+  in the normal and in the site-grouped CV. It writes `results/group_b_parts/`.
+- `python -m src.group_c_checks` (train only): group C alone in the normal and the site-grouped CV (real and shuffled
+  labels), the correlation of `align_score` with the GC share of the site in each class, and `logreg_AB` with and
+  without `site_gc`. It writes `results/group_c_checks/`.
+- `python -m src.validation_seen_sites` is a one-time **report** (nothing is fitted, tuned or selected): the saved
+  validation predictions of `logreg_AB` and `rf_ABC` split into rows whose site is also in train and rows with a new
+  site. It reads the saved `results/logreg_AB/` and `results/rf_ABC/` and writes `results/validation_seen_sites/`.
 
 Windows (PowerShell):
 ```powershell
@@ -137,6 +152,13 @@ python -m src.run_trees --model logreg_ab
 python src\evaluate.py --predictions results\logreg_AB\validation_predictions.csv --answers results\logreg_AB\validation_answers.csv
 
 python -m src.leakage_check
+
+python -m src.run_trees --model rf_ab
+python -m src.run_trees --model rf_abc
+python -m src.grouped_cv
+python -m src.group_b_parts
+python -m src.group_c_checks
+python -m src.validation_seen_sites
 ```
 Linux / macOS:
 ```bash
@@ -152,6 +174,13 @@ python -m src.run_trees --model logreg_ab
 python src/evaluate.py --predictions results/logreg_AB/validation_predictions.csv --answers results/logreg_AB/validation_answers.csv
 
 python -m src.leakage_check
+
+python -m src.run_trees --model rf_ab
+python -m src.run_trees --model rf_abc
+python -m src.grouped_cv
+python -m src.group_b_parts
+python -m src.group_c_checks
+python -m src.validation_seen_sites
 ```
 
 ### The test set is not evaluated before the models are frozen
