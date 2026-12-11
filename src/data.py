@@ -3,8 +3,9 @@
 Every model must use get_split(), so that all of us evaluate on exactly the
 same validation rows.
 
-Only the official TRAIN file is handled here. The official test file is
-deliberately not downloaded or loaded anywhere in this module.
+The official test file is downloaded and loaded ONLY by load_test(), and
+load_test() is called ONLY by src/final_test.py, which is run once, by both
+of us together, after the models are frozen (WORKFLOW.md point 7).
 Only the columns noncodingRNA, gene and label are ever read (never Nunique).
 """
 import hashlib
@@ -20,6 +21,10 @@ TRAIN_FILE = "AGO2_CLASH_Hejret2023_train.tsv.gz"
 TRAIN_URL = "https://zenodo.org/records/20540907/files/" + TRAIN_FILE + "?download=1"
 # md5 copied from the record page https://zenodo.org/records/20540907
 TRAIN_MD5 = "55f1fbc97234cb3747ca7480b2ef70c6"
+TEST_FILE = "AGO2_CLASH_Hejret2023_test.tsv.gz"
+TEST_URL = "https://zenodo.org/records/20540907/files/" + TEST_FILE + "?download=1"
+# md5 copied from the same record page (also in https://zenodo.org/api/records/20540907)
+TEST_MD5 = "224fe08e101b6997ebae54090664c9f7"
 
 INPUT_COLUMNS = ["noncodingRNA", "gene", "label"]
 
@@ -42,29 +47,39 @@ def file_md5(path):
     return md5.hexdigest()
 
 
-def download_train(data_dir=DATA_DIR):
-    """Download the train file if needed and return its path.
+def download(file_name, url, expected_md5, data_dir=DATA_DIR):
+    """Download a file if needed and return its path.
 
     A file that is already there is reused only if its md5 matches Zenodo.
     A download with a wrong md5 is an error, we never continue with it.
     """
     data_dir = Path(data_dir)
-    path = data_dir / TRAIN_FILE
-    if path.exists() and file_md5(path) == TRAIN_MD5:
+    path = data_dir / file_name
+    if path.exists() and file_md5(path) == expected_md5:
         return path
 
     data_dir.mkdir(parents=True, exist_ok=True)
-    part = path.with_name(TRAIN_FILE + ".part")
-    urllib.request.urlretrieve(TRAIN_URL, part)
+    part = path.with_name(file_name + ".part")
+    urllib.request.urlretrieve(url, part)
     downloaded_md5 = file_md5(part)
-    if downloaded_md5 != TRAIN_MD5:
+    if downloaded_md5 != expected_md5:
         part.unlink()
         raise ValueError(
             f"md5 of the downloaded file is {downloaded_md5}, "
-            f"but Zenodo says {TRAIN_MD5}"
+            f"but Zenodo says {expected_md5}"
         )
     part.replace(path)
     return path
+
+
+def download_train(data_dir=DATA_DIR):
+    """Download the train file if needed and return its path."""
+    return download(TRAIN_FILE, TRAIN_URL, TRAIN_MD5, data_dir)
+
+
+def download_test(data_dir=DATA_DIR):
+    """Download the official TEST file if needed and return its path. Only load_test() calls this."""
+    return download(TEST_FILE, TEST_URL, TEST_MD5, data_dir)
 
 
 def check(bad_rows, message):
@@ -117,6 +132,31 @@ def load_train(data_dir=DATA_DIR):
     return df
 
 
+def check_no_shared_pairs(train, test):
+    """Raise ValueError if any (miRNA, site) pair of `test` is also in `train` (as the course notebook asserts)."""
+    train_pairs = set(zip(train["noncodingRNA"], train["gene"]))
+    shared = sum(pair in train_pairs for pair in zip(test["noncodingRNA"], test["gene"]))
+    if shared:
+        raise ValueError(f"{shared} rows: the (noncodingRNA, gene) pair of the test row is also in train")
+
+
+def load_test(data_dir=DATA_DIR):
+    """Load the official TEST table: sample_id, noncodingRNA, gene, label.
+
+    ONLY for src/final_test.py, run once together after the models are frozen.
+    Same checks as the train file; sample_id is test_<row>, the 0-based row of
+    the original file (without the header). The file is refused if any of its
+    (miRNA, site) pairs is also in the official train file (all its rows,
+    train and validation).
+    """
+    path = download_test(data_dir)
+    df = pd.read_csv(path, sep="\t", compression="gzip", usecols=INPUT_COLUMNS)
+    df = validate_train(df)   # the same checks as for the train file
+    check_no_shared_pairs(load_train(data_dir), df)
+    df.insert(0, "sample_id", "test_" + df.index.astype(str))
+    return df
+
+
 def get_split(data_dir=DATA_DIR):
     """Return (train, validation): the shared split used by every model.
 
@@ -130,8 +170,13 @@ def get_split(data_dir=DATA_DIR):
             validation.sort_index().reset_index(drop=True))
 
 
-def write_validation_answers(validation, path):
-    """Write the answers file (sample_id,label) for a validation table."""
+def write_answers(table, path):
+    """Write the answers file (sample_id,label) for a validation or test table."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    validation[["sample_id", "label"]].to_csv(path, index=False)
+    table[["sample_id", "label"]].to_csv(path, index=False)
+
+
+def write_validation_answers(validation, path):
+    """Write the answers file (sample_id,label) for a validation table."""
+    write_answers(validation, path)
