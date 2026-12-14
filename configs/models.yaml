@@ -1,0 +1,132 @@
+# One entry per model name. `kind` selects the class; the rest are its arguments.
+# These are first, untuned settings (no hyperparameter search was run). Anything chosen
+# by looking at validation scores is recorded in docs/decisions.md D13.
+
+# --- M1: biological features + gradient boosting ---------------------------------
+m1_features_gbm:
+  kind: FeatureGBM
+  learning_rate: 0.03
+  num_leaves: 15
+  min_child_samples: 20
+  subsample: 0.8
+  subsample_freq: 1
+  colsample_bytree: 0.7
+  reg_lambda: 1.0
+
+# --- M2: cross-attention between miRNA and target --------------------------------
+m2_cross_attention:
+  kind: neural
+  network: cross_attention
+  dim: 64
+  heads: 4
+  layers: 2
+  dropout: 0.2
+  pair_bias: conv
+  learning_rate: 0.001
+  weight_decay: 0.01
+  max_epochs: 60
+  patience: 10
+
+# --- M3: residual CNN on the base-pair grid --------------------------------------
+m3_complementarity_cnn:
+  kind: neural
+  network: complementarity_cnn
+  channels: 32
+  dilations: [1, 2, 1]
+  dropout: 0.2
+  learning_rate: 0.001
+  weight_decay: 0.01
+  max_epochs: 40
+  patience: 8
+
+# --- references ------------------------------------------------------------------
+example_cnn:            # the course example network, unchanged
+  kind: neural
+  network: example_cnn
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  max_epochs: 15
+  patience: 15
+
+seed_rule:              # no learning: best seed complementarity
+  kind: SeedRule
+
+kmer_logistic:          # k-mer counts of both sequences, no interaction
+  kind: KmerLogistic
+  use: both
+
+# --- shortcut checks: models that see only one of the two sequences ---------------
+mirna_only:
+  kind: KmerLogistic
+  use: mirna
+target_only:
+  kind: KmerLogistic
+  use: target
+
+# --- ablations ---------------------------------------------------------------------
+m1_without_seed_and_site:   # drops seed_ and site_; ext_ (pairing beyond the seed, along the best seed register) and glob_ stay: NOT a seed-free model
+  kind: FeatureGBM
+  drop_groups: [seed, site]
+  learning_rate: 0.03
+  num_leaves: 15
+  subsample: 0.8
+  subsample_freq: 1
+  colsample_bytree: 0.7
+m1_composition_only:    # M1 with composition features only
+  kind: FeatureGBM
+  drop_groups: [seed, site, ext, glob]
+  learning_rate: 0.03
+  num_leaves: 15
+  subsample: 0.8
+  subsample_freq: 1
+  colsample_bytree: 0.7
+# The M2/M3 variants below are not in results/ (not run again after D10; run them to reproduce E5).
+m2_bias_only:           # M2 with the convolutional bias but without pairing in the values
+  kind: neural
+  network: cross_attention
+  dim: 64
+  heads: 4
+  layers: 2
+  dropout: 0.2
+  pair_bias: conv
+  pair_values: false
+  learning_rate: 0.001
+  weight_decay: 0.01
+  max_epochs: 60
+  patience: 10
+m2_scalar_bias:         # M2 with one learned bias per pair type, no neighbourhood, no pair values
+  kind: neural
+  network: cross_attention
+  dim: 64
+  heads: 4
+  layers: 2
+  dropout: 0.2
+  pair_bias: scalar
+  pair_values: false
+  learning_rate: 0.001
+  weight_decay: 0.01
+  max_epochs: 60
+  patience: 10
+m2_no_pair_bias:        # M2 as a plain cross-attention model
+  kind: neural
+  network: cross_attention
+  dim: 64
+  heads: 4
+  layers: 2
+  dropout: 0.2
+  pair_bias: none
+  learning_rate: 0.001
+  weight_decay: 0.01
+  max_epochs: 60
+  patience: 10
+m3_no_position:         # M3 without the miRNA position channel
+  kind: neural
+  network: complementarity_cnn
+  channels: 32
+  dilations: [1, 2, 1]
+  dropout: 0.2
+  position_channel: false
+  learning_rate: 0.001
+  weight_decay: 0.01
+  max_epochs: 40
+  patience: 8
