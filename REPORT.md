@@ -70,9 +70,9 @@ the independent evaluator in `mirna_eval/`. Full details, tables and limitations
 |---|---|---|---|---|---|
 | `xgb_AB_tuned` (final) | A |  |  |  |  |
 | `logreg_AB` (reference) | A |  |  |  |  |
-| mean of `m1_features_gbm` and `m3_complementarity_cnn` (main) | B | 0.8675 | 0.8857 | 0.8725 (exploratory) | 0.8853 (exploratory) |
-| `m1_features_gbm` (reference) | B | 0.8570 | 0.8760 | 0.8675 (exploratory) | 0.8797 (exploratory) |
-| `m3_complementarity_cnn` (reference) | B | 0.8554 | 0.8725 | 0.8596 (exploratory) | 0.8706 (exploratory) |
+| mean of `m1_features_gbm` and `m3_complementarity_cnn` (main) | B | 0.8675 | 0.8857 | 0.8762 (exploratory) | 0.8867 (exploratory) |
+| `m1_features_gbm` (reference) | B | 0.8570 | 0.8760 | 0.8674 (exploratory) | 0.8804 (exploratory) |
+| `m3_complementarity_cnn` (reference) | B | 0.8554 | 0.8725 | 0.8585 (exploratory) | 0.8706 (exploratory) |
 
 **Note on the validation column.** Petros's validation scores are exploratory, not a clean estimate: in his own
 repository the validation rows were used for design choices (redesigning M2, suggesting the M1+M3 mean, selecting
