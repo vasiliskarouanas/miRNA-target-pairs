@@ -50,7 +50,17 @@ site-grouped CV, just above the 0.005 threshold), and all models were frozen on 
 
 ## 4. Approach B (Petros)
 
-*To be written by Petros.*
+Three models that use the pairing between the miRNA and the site, all built from only `noncodingRNA` and `gene`:
+M1, 72 hand-made features (seed matches searched in every register where they fit, pairing beyond the seed, longest
+Watson-Crick stretch, composition) with LightGBM; M3, a small residual CNN on a grid of pair types (G:C, A:U, G:U,
+mismatch) in which the target is reversed so that a duplex lies on a diagonal; M2, a cross-attention network, which
+stayed weak (validation ROC-AUC 0.755) and is not used in the test. **The main model is the plain mean of the M1 and
+M3 probabilities, trained on the 6512 train rows; M1 and M3 alone are references** [NOTES 2026-12-14, pre-test
+entry]. Early stopping uses an inner 10% stopping set made of whole similar-site groups, and the threshold is fixed at
+0.5. The models were built in `pkogios/mirna-target` before the move to this repository; the code is in `mirtar/` and
+the independent evaluator in `mirna_eval/`. Full details, tables and limitations:
+[docs/report_petros.md](docs/report_petros.md); decisions and experiments: [docs/petros_decisions.md](docs/petros_decisions.md),
+[docs/petros_experiments.md](docs/petros_experiments.md).
 
 ## 5. Comparison
 
@@ -60,14 +70,23 @@ site-grouped CV, just above the 0.005 threshold), and all models were frozen on 
 |---|---|---|---|---|---|
 | `xgb_AB_tuned` (final) | A |  |  |  |  |
 | `logreg_AB` (reference) | A |  |  |  |  |
-| *main model(s), to be chosen by Petros* | B |  |  |  |  |
+| mean of `m1_features_gbm` and `m3_complementarity_cnn` (main) | B | 0.8675 | 0.8857 | 0.8725 (exploratory) | 0.8853 (exploratory) |
+| `m1_features_gbm` (reference) | B | 0.8570 | 0.8760 | 0.8675 (exploratory) | 0.8797 (exploratory) |
+| `m3_complementarity_cnn` (reference) | B | 0.8554 | 0.8725 | 0.8596 (exploratory) | 0.8706 (exploratory) |
 
 **Note on the validation column.** Petros's validation scores are exploratory, not a clean estimate: in his own
 repository the validation rows were used for design choices (redesigning M2, suggesting the M1+M3 mean, selecting
 decision thresholds) [NOTES 2026-12-14]. Approach A used validation only for reporting [NOTES 2026-12-11, tuning].
 **The main comparison is therefore the site-grouped CV and the test set**, not the validation column.
 
-*Open:* whether both CV columns come from the same site-grouped folds is to be confirmed when the table is filled.
+*Folds:* both CV columns use the same site-grouped folds. Petros's code uses Vasilis's similarity rule and
+`StratifiedGroupKFold` (5 folds, seed 42), and the held-out rows of every fold are identical to those of
+`src.grouped_cv` on the 6512 train rows [NOTES 2026-12-15]. The Approach B CV cells are the mean of the 5 fold scores, as in the summary of
+`src.grouped_cv` (sd over the folds: 0.0086 for the mean of M1 and M3, 0.0104 M1, 0.0083 M3; source
+`results/petros_site_grouped_cv/combination_cv_folds.csv`); scoring all 6512 out-of-fold predictions at once gives
+slightly different numbers (0.8671, 0.8569, 0.8540) [NOTES 2026-12-14]. The Approach B CV predictions were made in
+`pkogios/mirna-target` with its own library versions, not with `requirements.txt` [NOTES 2026-12-14]. The Approach A
+cells are to be filled by Vasilis.
 
 ## 6. Test results
 
@@ -93,8 +112,9 @@ decision thresholds) [NOTES 2026-12-14]. Approach A used validation only for rep
   site-grouped CV removes this cue: no identical or similar site is in the fitting part [NOTES 2026-12-11, leakage
   check and grouped CV].
 - **What has been checked.** The models of Approach A lose nothing under site-grouped or miRNA-grouped CV [NOTES
-  2026-12-11, grouped CV]. Approach B trains with early stopping on whole similar-site groups and has site-grouped
-  checks in its code [NOTES 2026-12-14]; its results are to follow.
+  2026-12-11, grouped CV]. Approach B trains with early stopping on whole similar-site groups; under site-grouped CV its
+  ROC-AUC changes by -0.002 (M1) and +0.003 (M3) compared with the usual folds, so no sign of memorised sites
+  [NOTES 2026-12-14, site-grouped results].
 - **Not checked:** whether the official test set shares sites or miRNAs with train [NOTES 2026-12-11, leakage check];
   whether a sequence model uses the "familiar site -> negative" cue [NOTES 2026-12-11, validation_seen_sites].
 
@@ -106,7 +126,9 @@ split; each model writes `validation_predictions.csv` and `validation_answers.cs
 the scripts of Approach A (`src.seed_table`, `src.run_trees`, `src.leakage_check`, `src.grouped_cv`,
 `src.group_b_parts`, `src.group_c_checks`, `src.validation_seen_sites`, `src.tune_trees`) are listed there in order;
 the one-time test run is `python -m src.final_test --confirm`, to be run only together, after the models are frozen
-[README]. The commands for Approach B (`mirtar/`, `mirna_eval/`, `configs/models.yaml`) are to be added by Petros.
+[README]. The commands for Approach B
+(`python -m mirtar.train --model m1_features_gbm --oof 5 --cv split site`, the same for `m3_complementarity_cnn`; settings
+in `configs/models.yaml`; evaluator `mirna_eval/`) are in [docs/report_petros.md](docs/report_petros.md) and NOTES 2026-12-14.
 
 ## 9. Contributions
 
@@ -126,4 +148,5 @@ From the commits on `main` and `NOTES.md`.
 | Independent evaluator `mirna_eval/` with a bootstrap over whole miRNAs | Petros | commit 9a1b0a6; NOTES 2026-12-14 |
 | Tests of the models and the evaluator; test that the split equals `data.get_split()` | Petros | commit 31b1c80; NOTES 2026-12-14 |
 | New requirements, NOTES entry, fixes after review | Petros | commits 853b373, 43faaa9; NOTES 2026-12-14 |
+| Site-grouped CV of M1, M3 and their mean, pre-test NOTES entry, report section of Approach B | Petros | NOTES 2026-12-14; docs/report_petros.md |
 | Joint test run, comparison and this report | Both | *to be done* |
