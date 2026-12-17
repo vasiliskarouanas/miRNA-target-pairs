@@ -201,19 +201,25 @@ The evaluator refuses `sample_id` starting with `test_` unless `--allow-test` is
 not call `data.load_test()`, until both of us agree that the models are frozen (WORKFLOW.md, point 7).
 
 ### 6. Final evaluation on the official test set (ONCE, together)
-The protocol was written in `NOTES.md` before any run: main model `xgb_AB_tuned` (settings in
-`results/tuning/choice.json`), references `logreg_AB` and `rule_A_canonical`. Each is fitted only on the 6512 train
-rows of `get_split()` (not on the validation rows).
+The protocol was written in `NOTES.md` before any run, by each member for their own models: main models
+`xgb_AB_tuned` (Vasilis; settings in `results/tuning/choice.json`) and `petros_mean_m1_m3` (Petros; the plain mean
+of M1 and M3, no fitted weights), references `logreg_AB`, `rule_A_canonical`, `m1_features_gbm` and
+`m3_complementarity_cnn`. All six are fitted only on the 6512 train rows of `get_split()` (not on the validation
+rows); M1 and M3 are trained by `final_test.py` itself, with the settings of `configs/models.yaml`, model seed 0 and
+their 10% stopping set of whole site groups (`mirtar.splits.early_stopping_split`, 5836 rows fitted).
 ```bash
 python -m src.final_test --confirm
 ```
-Same command on all systems. Without `--confirm` it does nothing, and it refuses to run again if a
+Same command on all systems (`torch.set_num_threads(4)` is fixed in the code, so M3 does not depend on how many
+cores the machine has). Without `--confirm` it does nothing, and it refuses to run again if a
 `results/<model>/test_predictions.csv` of these models already exists. It downloads the test file with
 `data.load_test()` (md5 checked; same validity checks as train; `sample_id` = `test_<row>`; it stops if any
-(miRNA, site) pair of the test file is also in the official train file), writes `results/<model>/test_predictions.csv`
-and `test_answers.csv` for the three models, and runs the shared evaluator with `--allow-test` on each, which prints
-the table and writes `results/<model>/test_metrics.json`. At the end it prints ROC-AUC, PR-AUC and log loss of the
-three models side by side.
+(miRNA, site) pair of the test file is also in the official train file), refuses miRNAs shorter than 8 nt before
+anything is fitted, fits and predicts every model before writing anything (so a failure halfway cannot leave a
+half-written `results/`), writes `results/<model>/test_predictions.csv` and `test_answers.csv` for the six models,
+and runs the shared evaluator with `--allow-test` on each, which prints the table and writes
+`results/<model>/test_metrics.json`. At the end it prints ROC-AUC, PR-AUC and log loss of the six models side by
+side. Expect about 10-15 minutes, almost all of it the M3 training.
 
 ## Team
 | Member | GitHub | Main responsibility |
