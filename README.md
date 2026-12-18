@@ -219,9 +219,36 @@ anything is fitted, fits and predicts every model before writing anything (so a 
 half-written `results/`), writes `results/<model>/test_predictions.csv` and `test_answers.csv` for the six models,
 and runs the shared evaluator with `--allow-test` on each, which prints the table and writes
 `results/<model>/test_metrics.json`. At the end it prints ROC-AUC, PR-AUC and log loss of the six models side by
-side. Expect about 10-15 minutes, almost all of it the M3 training.
+side. The one real run of 2026-12-18 took 454 s (about 7.6 minutes) for all six models on a 12-core machine,
+almost all of it the M3 training; expect roughly 8-15 minutes.
 
-### 7. Figures of the report
+### 7. Confidence intervals of the test numbers
+```bash
+python -m src.test_confidence
+```
+A percentile bootstrap over the 1018 test rows (10000 rounds, seed 42, the same drawn rows for every model, so the
+differences between models are paired). It fits nothing and reads no data file: only the saved
+`results/<model>/test_predictions.csv` and `test_answers.csv` of the one test run, through the checks of the shared
+evaluator. It writes `results/test_confidence/scores.csv` and `paired_differences.csv`. The rows are not independent
+(sites and miRNAs repeat), so these intervals are a lower bound on the uncertainty.
+
+The wider intervals that resample **whole miRNAs** come from Petros's independent evaluator. They need a metadata CSV
+with `sample_id,noncodingRNA` for the test rows, which is built from the official test file and **not** committed
+(`data/` is not in git), so build it first and then run:
+```bash
+python -m mirna_eval compare --answers results/petros_mean_m1_m3/test_answers.csv \
+  --predictions mean_m1_m3=results/petros_mean_m1_m3/test_predictions.csv \
+    m1_features_gbm=results/m1_features_gbm/test_predictions.csv \
+    m3_complementarity_cnn=results/m3_complementarity_cnn/test_predictions.csv \
+    xgb_AB_tuned=results/xgb_AB_tuned/test_predictions.csv \
+    logreg_AB=results/logreg_AB/test_predictions.csv \
+    rule_A_canonical=results/rule_A_canonical/test_predictions.csv \
+  --reference xgb_AB_tuned --metadata <metadata.csv> --cluster-by noncodingRNA \
+  --n-boot 10000 --seed 42 --no-plots --allow-test --out results/test_confidence/mirna_cluster/ref_xgb
+```
+No model is fitted and no prediction is made again: the metadata is only used to group the saved predictions.
+
+### 8. Figures of the report
 ```bash
 python -m src.make_figures
 ```

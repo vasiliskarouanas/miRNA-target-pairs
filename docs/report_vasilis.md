@@ -1,8 +1,10 @@
 # Feature-based models: seed and pairing features with logistic regression, random forest and XGBoost
 
-*Author: Vasilis Karouanas. DRAFT. Every number has a source in square brackets: a file under `results/`
-or a dated entry of `NOTES.md`. CV = 5-fold cross-validation inside the 6512 train rows; "site-grouped CV"
-is defined in Section 2.*
+*Author: Vasilis Karouanas. Final version, after the one run on the official test set (2026-12-18) and the
+independent review of the report on the same day. Every number has a source in square brackets: a file under
+`results/` or a dated entry of `NOTES.md`. CV = 5-fold cross-validation inside the 6512 train rows;
+"site-grouped CV" is defined in Section 2. The numbers here are the same numbers as in
+[REPORT.md](../REPORT.md); where the joint report rounds differently, this file gives the longer form.*
 
 ## 1. Approach
 
@@ -104,8 +106,11 @@ with another row [results/leakage_check/identity.csv]. Using the label share of 
 predictor gives a leave-one-out ROC-AUC of 0.109 (0.484 with shuffled labels): rows with the same site tend to have the
 **opposite** label. In validation, rows whose site also occurs in train are only 39-41% positive, while rows with a new
 site are 84% positive (exact / similar definition; 1227 / 1263 vs 401 / 365 rows)
-[results/validation_seen_sites/slices.csv]. The yes/no "site is in train" alone would give a validation ROC-AUC of about
-0.65-0.67 (computed by hand from the counts) [NOTES 2026-12-11, validation_seen_sites].
+[results/validation_seen_sites/slices.csv]. The yes/no "site is in train" alone would give a validation ROC-AUC of
+0.667 with the exact definition and 0.650 with the similar one (computed by hand from the counts of that file:
+(sensitivity + specificity) / 2) [NOTES 2026-12-11, validation_seen_sites]. Petros's part reports 0.647 / 0.632 for
+the same indicator, because he measures it against the rows his models actually fit, which exclude their 10% stopping
+set [docs/report_petros.md, Table 3; REPORT.md, Section 7].
 
 **What the miRBench paper says and what we infer.** According to the miRBench paper (Bioinformatics 2025, doi
 10.1093/bioinformatics/btaf233), negative sites are drawn from target clusters of other miRNA families, each family
@@ -154,12 +159,62 @@ review].
 - **One seed and one set of folds** (seed 42) for everything [NOTES 2026-12-11, tuning].
 - **Our site similarity** may differ from the paper's 90% criterion (tool and gaps not checked); miRNAs were grouped by
   identical sequence, not by family [NOTES 2026-12-11, grouped CV].
-- Whether the official test set shares sites or miRNAs with train was not checked before the test run.
+- Whether the official test set shares sites or miRNAs with train was not checked before the test run; it was checked
+  afterwards (Section 6).
+- **No confidence interval was computed for any CV or validation number here.** Only the test numbers have one
+  (Section 6), and even that one resamples rows, not whole miRNAs [`src/test_confidence.py`].
 
 ## 6. Test results
 
-*To be filled after the joint test run.* (Protocol fixed in advance: `xgb_AB_tuned` as the main model, `logreg_AB` and
-`rule_A_canonical` as references, each fitted only on the 6512 train rows, test set run once [NOTES 2026-12-11, test-loader].)
+The protocol was fixed in advance [NOTES 2026-12-11, test-loader]: `xgb_AB_tuned` as the main model, `logreg_AB` and
+`rule_A_canonical` as references, each fitted only on the 6512 train rows, the test set run once. It was run once, on
+2026-12-18, inside the joint run of `python -m src.final_test --confirm` on my computer, with Petros informed
+beforehand and both members' models frozen; nothing was changed afterwards [NOTES 2026-12-18].
+
+**Table 3.** My three models on the official test set (1018 rows, 495 label 1, threshold 0.5), numbers exactly as
+they came out [`results/<model>/test_metrics.json`].
+
+| Model | ROC-AUC | PR-AUC | Accuracy | Precision | Recall | F1 | Log loss |
+|---|---|---|---|---|---|---|---|
+| `xgb_AB_tuned` (final) | 0.8283 | 0.8406 | 0.7475 | 0.7975 | 0.6444 | 0.7128 | 0.5070 |
+| `logreg_AB` (reference) | 0.8276 | 0.8373 | 0.7505 | 0.7849 | 0.6707 | 0.7233 | 0.5088 |
+| `rule_A_canonical` (reference) | 0.6379 | 0.6189 | 0.6473 | 0.9359 | 0.2949 | 0.4485 | 0.6092 |
+
+**Table 4.** The same ROC-AUC next to the two earlier measures (PR-AUC in brackets).
+
+| Model | Site-grouped CV (mean ± sd of 5 folds) | Validation | Test |
+|---|---|---|---|
+| `xgb_AB_tuned` | 0.7938 ± 0.0074 (0.8272 ± 0.0064) | 0.7835 (0.8127) | 0.8283 (0.8406) |
+| `logreg_AB` | 0.7886 ± 0.0055 (0.8227 ± 0.0033) | 0.7836 (0.8143) | 0.8276 (0.8373) |
+| `rule_A_canonical` | 0.6267 ± 0.0091 (0.6176 ± 0.0121) | 0.6358 (0.6286) | 0.6379 (0.6189) |
+
+**What the test run says about my part.**
+
+- **The pre-registered choice made no practical difference.** The rule picked `xgb_AB_tuned` over `logreg_AB` on
+  +0.0052 in site-grouped CV; on the test set the two differ by +0.0007 ROC-AUC, with a paired bootstrap interval
+  of [-0.0076, 0.0090] around that difference ([-0.0083, 0.0089] when whole miRNAs are resampled, p = 0.86), so they
+  are indistinguishable here. `logreg_AB` is in fact slightly
+  better on accuracy, recall and F1. This is exactly the limitation written down in Section 5 before the test run,
+  and it is the clearest confirmation of the main finding of this part: **the features matter, the model family
+  hardly does** [`results/test_confidence/paired_differences.csv`; REPORT.md, Section 6].
+- **The seed rule keeps its one property.** Precision 0.9359 at recall 0.2949: a canonical seed match is still
+  almost a guarantee of a true pair, it just misses 70% of them.
+- **Both feature models score higher on the test set than in their site-grouped CV** (+0.035 and +0.039). Two
+  untested explanations: a final model is fitted on all 6512 rows while a CV model sees 4/5 of them, and a single
+  test ROC-AUC on 1018 rows carries about ±0.025 over rows and ±0.031 over whole miRNAs (intervals [0.8022, 0.8528]
+  and [0.795, 0.856] for `xgb_AB_tuned`), which is of the same size as the difference
+  [`results/test_confidence/scores.csv`, `results/test_confidence/mirna_cluster/ref_xgb/comparison.csv`].
+- **My part is clearly below Petros's** (0.8283 against 0.8866 for the mean of M1 and M3; interval of the difference
+  [0.038, 0.079], so not noise). The likeliest reason is that his M1 describes a pair with richer hand-made features
+  than my ten A+B columns, not that a learned representation beats hand-made features — his M1 (hand-made features)
+  is above his M3 (CNN) on the test set. This was not tested; see REPORT.md, Section 10.
+- **New sites, known miRNAs.** The check made after the test run: no test row has a site identical to a train site,
+  5 of 1018 have a similar one, and 98.92% have a miRNA that the 6512 fitted rows also contain (99.80% against the
+  full train file). So the test set is the situation the site-grouped CV was built for, and `rule_A_canonical`,
+  `logreg_AB` and `xgb_AB_tuned` did not fall when they moved from one to the other [NOTES 2026-12-18, descriptive
+  check].
+- **Still open:** everything in Section 5 stays open. The test run did not test why `align_score` works, did not
+  explain the gain of group C in the forest, and used the same single seed and the same folds as everything else.
 
 ## References
 

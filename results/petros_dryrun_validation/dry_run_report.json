@@ -1,0 +1,49 @@
+{
+  "seconds": {
+    "first": 523.4372510910034,
+    "second": 724.4098336696625
+  },
+  "metrics": {
+    "m1_features_gbm": {
+      "roc_auc": 0.867400054634335,
+      "pr_auc": 0.8803906373330308,
+      "accuracy": 0.7917690417690417,
+      "balanced_accuracy": 0.7919903348541399,
+      "precision": 0.8328690807799443,
+      "recall": 0.7319461444308446,
+      "f1": 0.7791530944625407,
+      "log_loss": 0.45185459850427245
+    },
+    "m3_complementarity_cnn": {
+      "roc_auc": 0.8584985820729956,
+      "pr_auc": 0.8705841021068188,
+      "accuracy": 0.7807125307125307,
+      "balanced_accuracy": 0.7808068978111553,
+      "precision": 0.7971576227390181,
+      "recall": 0.7552019583843329,
+      "f1": 0.77561282212445,
+      "log_loss": 0.46480175329106826
+    },
+    "petros_mean_m1_m3": {
+      "roc_auc": 0.8762336115861011,
+      "pr_auc": 0.8866515393918193,
+      "accuracy": 0.7985257985257985,
+      "balanced_accuracy": 0.7986860593401319,
+      "precision": 0.8281879194630872,
+      "recall": 0.7552019583843329,
+      "f1": 0.7900128040973111,
+      "log_loss": 0.44062518340510315
+    }
+  },
+  "bitwise_equal": {
+    "m1_features_gbm": true,
+    "m3_complementarity_cnn": true,
+    "petros_mean_m1_m3": true
+  },
+  "max_abs_difference": {
+    "m1_features_gbm": 0.0,
+    "m3_complementarity_cnn": 0.0,
+    "petros_mean_m1_m3": 0.0
+  },
+  "total_seconds": 1253.3676927089691
+}
