@@ -64,12 +64,12 @@ the independent evaluator in `mirna_eval/`. Full details, tables and limitations
 
 ## 5. Comparison
 
-**Table 1.** Main models of the two approaches. *To be filled.*
+**Table 1.** Main models of the two approaches.
 
 | Model | Approach | Site-grouped CV ROC-AUC | Site-grouped CV PR-AUC | Validation ROC-AUC | Validation PR-AUC |
 |---|---|---|---|---|---|
-| `xgb_AB_tuned` (final) | A |  |  |  |  |
-| `logreg_AB` (reference) | A |  |  |  |  |
+| `xgb_AB_tuned` (final) | A | 0.7938 | 0.8272 | 0.7835 | 0.8127 |
+| `logreg_AB` (reference) | A | 0.7886 | 0.8227 | 0.7836 | 0.8143 |
 | mean of `m1_features_gbm` and `m3_complementarity_cnn` (main) | B | 0.8675 | 0.8857 | 0.8762 (exploratory) | 0.8867 (exploratory) |
 | `m1_features_gbm` (reference) | B | 0.8570 | 0.8760 | 0.8674 (exploratory) | 0.8804 (exploratory) |
 | `m3_complementarity_cnn` (reference) | B | 0.8554 | 0.8725 | 0.8585 (exploratory) | 0.8706 (exploratory) |
@@ -86,7 +86,10 @@ decision thresholds) [NOTES 2026-12-14]. Approach A used validation only for rep
 `results/petros_site_grouped_cv/combination_cv_folds.csv`); scoring all 6512 out-of-fold predictions at once gives
 slightly different numbers (0.8671, 0.8569, 0.8540) [NOTES 2026-12-14]. The Approach B CV predictions were made in
 `pkogios/mirna-target` with its own library versions, not with `requirements.txt` [NOTES 2026-12-14]. The Approach A
-cells are to be filled by Vasilis.
+CV cells are also the mean of the 5 fold scores (sd over the folds: ROC-AUC 0.0074 `xgb_AB_tuned`, 0.0055
+`logreg_AB`; source `results/tuning/final_table.csv`, per fold in `results/tuning/cv_scores.csv`; for `logreg_AB` the
+same numbers are in `results/grouped_cv/summary.csv`, scheme `site`), and the validation cells come from
+`results/<model>/validation_metrics.json` [NOTES 2026-12-11, tuning].
 
 ## 6. Test results
 
