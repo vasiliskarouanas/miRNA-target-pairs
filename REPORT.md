@@ -285,6 +285,17 @@ gap above, not our word. The test set then **confirms** that ordering rather tha
 paired bootstrap interval of the difference [0.038, 0.079]), which is exactly the role a test set should have
 [NOTES 2026-12-11, 2026-12-14, 2026-12-18; Tables 1-3; `results/test_confidence/paired_differences.csv`].
 
+**The simpler alternative, and why we did not take it.** `m1_features_gbm` alone — one LightGBM on 72 hand-made
+features, with no second model and no neural network to train — reaches 0.8788 on the test set against 0.8866 for
+the mean, and that difference (+0.0078) does not exclude 0 once whole miRNAs are resampled: **on the test set the
+two are of comparable quality, and M1 is the cheaper and simpler predictor of the two.** What decided the mean is
+not the test set but the site-grouped CV inside train, where it was better than M1 in **5 of 5 folds** (by 0.0075
+to 0.0169 ROC-AUC, mean 0.8675 against 0.8570) and better than M3 in 5 of 5 as well — the same fold-by-fold
+consistency that Petros's own out-of-fold runs found before the test file was downloaded. Anyone who prefers one
+model to two can take M1 alone and lose little; we report the mean because the evidence we had before the test run
+pointed to it [`results/petros_site_grouped_cv/combination_cv_folds.csv`;
+`results/test_confidence/mirna_cluster/ref_m1/paired_tests.csv`; docs/report_petros.md, E8].
+
 ## 7. Data structure and limitations (both approaches)
 
 - **Sites repeat.** The 6512 train rows have 3598 different sites (the full official train file of 8140 rows has
