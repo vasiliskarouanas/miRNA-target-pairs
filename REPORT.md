@@ -93,7 +93,79 @@ same numbers are in `results/grouped_cv/summary.csv`, scheme `site`), and the va
 
 ## 6. Test results
 
-*To be filled after the joint test run.*
+The official test set was evaluated **once**, on 2026-12-18, after both members had frozen their models (entries of
+2026-12-11 and 2026-12-14) and after Petros had been informed: one run of `python -m src.final_test --confirm`, which
+fits all six models on the same 6512 train rows and scores every one of them with the shared `src/evaluate.py
+--allow-test`. The md5 of the downloaded file matched the md5 in `src/data.py`, the check "no (`noncodingRNA`, `gene`)
+pair of the test table is also in train" passed, and no miRNA was shorter than 8 nt. The whole run took 454 s with
+torch threads fixed at 4. **Nothing was changed after the results** [NOTES 2026-12-18].
+
+The test table has **1018 rows, 495 of them label 1 (48.62%)** — the same counts the miRBench paper reports for this
+test set (paper as read by Vasilis) [NOTES 2026-12-18].
+
+**Table 2.** All six models on the official test set (1018 rows, threshold 0.5), numbers exactly as they came out.
+Source: `results/<model>/test_metrics.json`.
+
+| Model | Approach | ROC-AUC | PR-AUC | Accuracy | Precision | Recall | F1 | Log loss |
+|---|---|---|---|---|---|---|---|---|
+| mean of `m1_features_gbm` and `m3_complementarity_cnn` (main) | B | **0.8866** | **0.8929** | 0.8055 | 0.8100 | 0.7838 | 0.7967 | **0.4249** |
+| `m1_features_gbm` (reference) | B | 0.8788 | 0.8861 | **0.8114** | 0.8330 | 0.7657 | **0.7979** | 0.4314 |
+| `m3_complementarity_cnn` (reference) | B | 0.8667 | 0.8745 | 0.7760 | 0.7730 | 0.7636 | 0.7683 | 0.4558 |
+| `xgb_AB_tuned` (final, Approach A) | A | 0.8283 | 0.8406 | 0.7475 | 0.7975 | 0.6444 | 0.7128 | 0.5070 |
+| `logreg_AB` (reference) | A | 0.8276 | 0.8373 | 0.7505 | 0.7849 | 0.6707 | 0.7233 | 0.5088 |
+| `rule_A_canonical` (reference) | A | 0.6379 | 0.6189 | 0.6473 | **0.9359** | 0.2949 | 0.4485 | 0.6092 |
+
+**Table 3.** The same ROC-AUC next to the two earlier measures (PR-AUC in brackets). The CV column is **not the same
+quantity** for the two approaches — see the note under Table 1.
+
+| Model | Site-grouped CV (mean ± sd of the 5 folds) | Validation | Test |
+|---|---|---|---|
+| mean of M1 and M3 (main, B) | 0.8675 ± 0.0086 (0.8857) | 0.8762 (0.8867) exploratory | 0.8866 (0.8929) |
+| `m1_features_gbm` (B) | 0.8570 ± 0.0104 (0.8760) | 0.8674 (0.8804) exploratory | 0.8788 (0.8861) |
+| `m3_complementarity_cnn` (B) | 0.8554 ± 0.0083 (0.8725) | 0.8585 (0.8706) exploratory | 0.8667 (0.8745) |
+| `xgb_AB_tuned` (final, A) | 0.7938 ± 0.0074 (0.8272 ± 0.0064) | 0.7835 (0.8127) | 0.8283 (0.8406) |
+| `logreg_AB` (A) | 0.7886 ± 0.0055 (0.8227 ± 0.0033) | 0.7836 (0.8143) | 0.8276 (0.8373) |
+| `rule_A_canonical` (A) | 0.6267 ± 0.0091 (0.6176 ± 0.0121) | 0.6358 (0.6286) | 0.6379 (0.6189) |
+
+Scoring all 6512 out-of-fold predictions of Approach B at once, instead of averaging the 5 folds, gives ROC-AUC
+0.8671 / 0.8569 / 0.8540 and the full set of metrics (`results/petros_site_grouped_cv/summary.csv`); for Approach A
+only the per-fold ROC-AUC and PR-AUC exist (`results/tuning/cv_scores.csv`, `results/grouped_cv/summary.csv`), which
+is why the CV column has no accuracy, precision, recall or log loss for either approach [NOTES 2026-12-14,
+2026-12-11].
+
+**The ranking is the same in all three measures.** Site-grouped CV, validation and test all put the mean of M1 and M3
+first, then M1, then M3, then `xgb_AB_tuned` and `logreg_AB` almost on top of each other, and the canonical-seed rule
+far below. This is the most robust conclusion of the project: it does not depend on which of the three estimates one
+trusts. On the test set the pair-grid models of Approach B are about 0.06 ROC-AUC above the feature models of
+Approach A (0.8866 vs 0.8283), and their log loss is clearly better (0.4249 vs 0.5070), so they are better calibrated
+at threshold 0.5 as well. Approach A keeps one property the others do not: the seed rule has precision 0.9359 at
+recall 0.2949, i.e. a canonical seed match is still almost a guarantee of a true pair, it just misses 70% of them.
+
+**Every model scored higher on the test set than in its site-grouped CV** (`xgb_AB_tuned` 0.8283 vs 0.7938, the mean of
+M1 and M3 0.8866 vs 0.8675; only `rule_A_canonical` is roughly flat, 0.6379 vs 0.6267). Two explanations, neither of
+which we tested: (i) the models evaluated here are fitted on all 6512 train rows, while a CV model is fitted on only
+4/5 of them and predicts the held-out fifth, which systematically favours the final models; (ii) the test set has only
+1018 rows, so the uncertainty of a test ROC-AUC is roughly ±0.025 — a rough order of magnitude for a sample of this
+size, **not a computed confidence interval**, and the test rows are not independent (sites and miRNAs repeat), which
+would widen it further. Differences of this size between the CV and the test column therefore say little; the ranking,
+which is stable across all three, says much more. Against the random validation split the picture is less uniform:
+Approach A gains clearly (0.7835 → 0.8283) while Approach B gains less (0.8762 → 0.8866), but Petros's validation
+numbers are exploratory (see the note under Table 1), so that comparison should not be pushed.
+
+**The pre-registered choice inside Approach A made no practical difference.** The rule fixed before the tuning run
+picked `xgb_AB_tuned` over `logreg_AB` because it was +0.0052 better in site-grouped CV, just above the 0.005
+threshold [NOTES 2026-12-11]. On the test set the same two models differ by +0.0007 ROC-AUC (0.8283 vs 0.8276), and
+`logreg_AB` is in fact slightly better on accuracy, recall and F1. The rule was worth having because it was fixed in
+advance, but a lightly tuned XGBoost bought nothing over plain logistic regression on the same ten features — which
+repeats the main finding of Approach A, that the features matter and the model family hardly does.
+
+**No drop on new sites.** The official test set is the sites of chromosome 1, and our own check (Section 7) confirms
+that not one test row has a site identical to a train site, while 99.8% have a miRNA that train also contains. The
+test numbers are therefore an estimate for *known miRNAs on new sites*, which is exactly what the site-grouped CV was
+built to imitate — and no model fell when it moved from one to the other. Two things this does **not** show: it says
+nothing about unseen miRNAs (only 2 test rows have one), and both approaches were only ever trained and tested on
+negatives generated the same way, so a part of what all six models learned may be the difference between real sites
+and miRBench's synthetic negatives rather than binding itself [NOTES 2026-12-18; Section 7].
 
 ## 7. Data structure and limitations (both approaches)
 
@@ -118,8 +190,20 @@ same numbers are in `results/grouped_cv/summary.csv`, scheme `site`), and the va
   2026-12-11, grouped CV]. Approach B trains with early stopping on whole similar-site groups; under site-grouped CV its
   ROC-AUC changes by -0.002 (M1) and +0.003 (M3) compared with the usual folds, so no sign of memorised sites
   [NOTES 2026-12-14, site-grouped results].
-- **Not checked:** whether the official test set shares sites or miRNAs with train [NOTES 2026-12-11, leakage check];
-  whether a sequence model uses the "familiar site -> negative" cue [NOTES 2026-12-11, validation_seen_sites].
+- **The official test set shares miRNAs with train, but not sites.** Checked after the test run, so that it could not
+  influence any model, against the full official train file (8140 rows, 3933 different sites, 435 miRNAs): of the 1018
+  test rows **none (0.00%)** has a site identical to a train site and **5 (0.49%)**
+  have a site *similar* to a train site by the rule of `src/grouped_cv.py` (identity > 0.90, shift <= 5 nt, overlap
+  >= 45 nt), while **1016 (99.80%)** have a miRNA that train also contains. The 5 similar-site rows are 60% positive
+  against 48.57% for the rest — far too few rows to mean anything; the rows with a known miRNA are 48.62% positive,
+  and only 2 rows have a new miRNA. Compared with the 6512 fitted rows alone the numbers are 0 identical sites, 3
+  similar sites (0.29%) and 1007 known miRNAs (98.92%). Test has 485 different sites and 202 different miRNAs
+  [NOTES 2026-12-18, descriptive check]. The test set therefore behaves like the site-grouped CV (new sites) and not
+  like the random validation split (75.4% of its rows had a site seen in train), which is why the site-grouped CV is
+  the right comparison for Section 6.
+- **Not checked:** whether a sequence model uses the "familiar site -> negative" cue [NOTES 2026-12-11,
+  validation_seen_sites]; whether the few similar test sites are the same genomic locus, and how the negatives of the
+  test set were made [NOTES 2026-12-18].
 
 ## 8. How to reproduce
 
