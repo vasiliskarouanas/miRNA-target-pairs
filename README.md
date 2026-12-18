@@ -221,6 +221,15 @@ and runs the shared evaluator with `--allow-test` on each, which prints the tabl
 `results/<model>/test_metrics.json`. At the end it prints ROC-AUC, PR-AUC and log loss of the six models side by
 side. Expect about 10-15 minutes, almost all of it the M3 training.
 
+### 7. Figures of the report
+```bash
+python -m src.make_figures
+```
+Redraws the two figures of `REPORT.md` into `results/figures/`: the ROC and precision-recall curves of the six models
+on the official test set (from the saved `results/<model>/test_predictions.csv` and `test_answers.csv`, read through
+the same checks as the shared evaluator) and the share of label 1 per canonical seed match type (from
+`results/seed_table_train.csv`). It fits nothing and reads no data file, so it can never change a result.
+
 ## Team
 | Member | GitHub | Main responsibility |
 |---|---|---|

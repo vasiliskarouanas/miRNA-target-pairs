@@ -1,13 +1,15 @@
 # Prediction of miRNA–target-site pairs: joint report
 
-*Authors: Vasilis Karouanas, Petros Kogios. SKELETON / DRAFT. Every statement has a source in square brackets: a file
-of the repository or a dated entry of `NOTES.md`.*
+*Authors: Vasilis Karouanas, Petros Kogios. Final version, after the one run on the official test set (2026-12-18).
+Every statement has a source in square brackets: a file of the repository or a dated entry of `NOTES.md`.*
 
 ## 1. Task and data
 
 - **Task.** Predict whether a miRNA binds a 50-nt target site, on the Hejret 2023 dataset (miRBench
   `AGO2_CLASH_Hejret2023`, [Zenodo 20540907](https://zenodo.org/records/20540907)). Group project for ML Course 2026
-  (Exercise 10); the starting point is the course example, a 2D CNN (`exercise_10.ipynb`) [README].
+  (Exercise 10); the starting point is the course example, a 2D CNN
+  ([`exercise_10.ipynb`](https://github.com/palexiou/ML_Course_2026/blob/main/exercise_10.ipynb), the course notebook,
+  which is not part of this repository) [README].
 - **Columns used (only these three)** [README; NOTES 2026-12-09]:
   - `noncodingRNA`: the miRNA sequence;
   - `gene`: the 50-nt target site;
@@ -47,6 +49,15 @@ logistic regression raises CV ROC-AUC from 0.628 to 0.789, mostly through `align
 practically equivalent; by the pre-registered rule the final model is `xgb_AB_tuned` (+0.0052 over `logreg_AB` in
 site-grouped CV, just above the 0.005 threshold), and all models were frozen on 2026-12-11 [NOTES 2026-12-10,
 2026-12-11]. Full details, tables and limitations: [docs/report_vasilis.md](docs/report_vasilis.md).
+
+![Share of label 1 per strongest canonical seed match type on the train rows](results/figures/seed_match_train.png)
+
+**Figure 1.** Why the features were built around the seed, and why they are not enough. On the 6512 train rows the
+share of label 1 falls with the strength of the strongest canonical seed match, exactly in the order the biology
+predicts — but 5520 of the 6512 rows (84.8%) have no canonical match at all and are still 42.7% positive, so the
+canonical seed alone can reach only about 0.63 ROC-AUC. That gap is what group B (non-canonical seeds and the
+alignment score) and, in Approach B, the whole pair grid are there to fill. Drawn by `python -m src.make_figures`
+from `results/seed_table_train.csv` [NOTES 2026-12-10, seed table; `src/seed_table.py`].
 
 ## 4. Approach B (Petros)
 
@@ -100,11 +111,12 @@ fits all six models on the same 6512 train rows and scores every one of them wit
 pair of the test table is also in train" passed, and no miRNA was shorter than 8 nt. The whole run took 454 s with
 torch threads fixed at 4. **Nothing was changed after the results** [NOTES 2026-12-18].
 
-The test table has **1018 rows, 495 of them label 1 (48.62%)** — the same counts the miRBench paper reports for this
-test set (paper as read by Vasilis) [NOTES 2026-12-18].
+The test table has **1018 rows, 495 of them label 1 (48.62%)** — the same counts as in the miRBench paper
+(Bioinformatics 2025, doi 10.1093/bioinformatics/btaf233, as read by Vasilis; the file itself was counted here)
+[NOTES 2026-12-18].
 
-**Table 2.** All six models on the official test set (1018 rows, threshold 0.5), numbers exactly as they came out.
-Source: `results/<model>/test_metrics.json`.
+**Table 2.** All six models on the official test set (1018 rows, threshold 0.5), numbers exactly as they came out
+[`results/<model>/test_metrics.json`; NOTES 2026-12-18].
 
 | Model | Approach | ROC-AUC | PR-AUC | Accuracy | Precision | Recall | F1 | Log loss |
 |---|---|---|---|---|---|---|---|---|
@@ -115,14 +127,17 @@ Source: `results/<model>/test_metrics.json`.
 | `logreg_AB` (reference) | A | 0.8276 | 0.8373 | 0.7505 | 0.7849 | 0.6707 | 0.7233 | 0.5088 |
 | `rule_A_canonical` (reference) | A | 0.6379 | 0.6189 | 0.6473 | **0.9359** | 0.2949 | 0.4485 | 0.6092 |
 
-**Table 3.** The same ROC-AUC next to the two earlier measures (PR-AUC in brackets). The CV column is **not the same
-quantity** for the two approaches — see the note under Table 1.
+**Table 3.** The same ROC-AUC next to the two earlier measures (PR-AUC in brackets). Both CV columns are now the same
+quantity — the mean ± sd of the same 5 site-grouped folds — but they were **not produced in the same environment**:
+the Approach B predictions were made in `pkogios/mirna-target` with its own library versions, not with
+`requirements.txt`, and Petros's validation column is exploratory; see the two notes under Table 1 [NOTES 2026-12-14,
+2026-12-15].
 
 | Model | Site-grouped CV (mean ± sd of the 5 folds) | Validation | Test |
 |---|---|---|---|
-| mean of M1 and M3 (main, B) | 0.8675 ± 0.0086 (0.8857) | 0.8762 (0.8867) exploratory | 0.8866 (0.8929) |
-| `m1_features_gbm` (B) | 0.8570 ± 0.0104 (0.8760) | 0.8674 (0.8804) exploratory | 0.8788 (0.8861) |
-| `m3_complementarity_cnn` (B) | 0.8554 ± 0.0083 (0.8725) | 0.8585 (0.8706) exploratory | 0.8667 (0.8745) |
+| mean of M1 and M3 (main, B) | 0.8675 ± 0.0086 (0.8857 ± 0.0073) | 0.8762 (0.8867) exploratory | 0.8866 (0.8929) |
+| `m1_features_gbm` (B) | 0.8570 ± 0.0104 (0.8760 ± 0.0073) | 0.8674 (0.8804) exploratory | 0.8788 (0.8861) |
+| `m3_complementarity_cnn` (B) | 0.8554 ± 0.0083 (0.8725 ± 0.0088) | 0.8585 (0.8706) exploratory | 0.8667 (0.8745) |
 | `xgb_AB_tuned` (final, A) | 0.7938 ± 0.0074 (0.8272 ± 0.0064) | 0.7835 (0.8127) | 0.8283 (0.8406) |
 | `logreg_AB` (A) | 0.7886 ± 0.0055 (0.8227 ± 0.0033) | 0.7836 (0.8143) | 0.8276 (0.8373) |
 | `rule_A_canonical` (A) | 0.6267 ± 0.0091 (0.6176 ± 0.0121) | 0.6358 (0.6286) | 0.6379 (0.6189) |
@@ -133,13 +148,16 @@ only the per-fold ROC-AUC and PR-AUC exist (`results/tuning/cv_scores.csv`, `res
 is why the CV column has no accuracy, precision, recall or log loss for either approach [NOTES 2026-12-14,
 2026-12-11].
 
-**The ranking is the same in all three measures.** Site-grouped CV, validation and test all put the mean of M1 and M3
-first, then M1, then M3, then `xgb_AB_tuned` and `logreg_AB` almost on top of each other, and the canonical-seed rule
+**The ranking of the two approaches is the same in all three measures.** Site-grouped CV, validation and test all put
+the mean of M1 and M3 first, then M1, then M3, then the two feature models of Approach A, and the canonical-seed rule
 far below. This is the most robust conclusion of the project: it does not depend on which of the three estimates one
-trusts. On the test set the pair-grid models of Approach B are about 0.06 ROC-AUC above the feature models of
-Approach A (0.8866 vs 0.8283), and their log loss is clearly better (0.4249 vs 0.5070), so they are better calibrated
-at threshold 0.5 as well. Approach A keeps one property the others do not: the seed rule has precision 0.9359 at
-recall 0.2949, i.e. a canonical seed match is still almost a guarantee of a true pair, it just misses 70% of them.
+trusts. *Inside* Approach A, `xgb_AB_tuned` and `logreg_AB` are essentially tied rather than ranked: on validation
+their order even turns around in the fifth decimal (0.78352 for `xgb_AB_tuned` against 0.78359 for `logreg_AB`). On
+the test set the pair-grid models of Approach B are about 0.06 ROC-AUC above the feature models of Approach A
+(0.8866 vs 0.8283), and their log loss is clearly better (0.4249 vs 0.5070), so their probabilities are better
+calibrated too. Approach A keeps one property the others do not: the seed rule has precision 0.9359 at recall 0.2949,
+i.e. a canonical seed match is still almost a guarantee of a true pair, it just misses 70% of them
+[Tables 1-3; `results/<model>/test_metrics.json`, `validation_metrics.json`].
 
 **Every model scored higher on the test set than in its site-grouped CV** (`xgb_AB_tuned` 0.8283 vs 0.7938, the mean of
 M1 and M3 0.8866 vs 0.8675; only `rule_A_canonical` is roughly flat, 0.6379 vs 0.6267). Two explanations, neither of
@@ -150,7 +168,9 @@ size, **not a computed confidence interval**, and the test rows are not independ
 would widen it further. Differences of this size between the CV and the test column therefore say little; the ranking,
 which is stable across all three, says much more. Against the random validation split the picture is less uniform:
 Approach A gains clearly (0.7835 → 0.8283) while Approach B gains less (0.8762 → 0.8866), but Petros's validation
-numbers are exploratory (see the note under Table 1), so that comparison should not be pushed.
+numbers are exploratory (see the note under Table 1), so that comparison should not be pushed. The ±0.025 is our own
+rough estimate for a sample of 1018 rows, written down here for the first time; it has no source and was not computed
+[Table 3; NOTES 2026-12-18].
 
 **The pre-registered choice inside Approach A made no practical difference.** The rule fixed before the tuning run
 picked `xgb_AB_tuned` over `logreg_AB` because it was +0.0052 better in site-grouped CV, just above the 0.005
@@ -167,10 +187,33 @@ nothing about unseen miRNAs (only 2 test rows have one), and both approaches wer
 negatives generated the same way, so a part of what all six models learned may be the difference between real sites
 and miRBench's synthetic negatives rather than binding itself [NOTES 2026-12-18; Section 7].
 
+![ROC and precision-recall curves of the six frozen models on the official test set](results/figures/test_curves.png)
+
+**Figure 2.** The six frozen models on the official test set (1018 rows, 48.6% label 1): ROC curves (left) and
+precision-recall curves (right), solid for Approach B, dashed for Approach A, with the area in the legend. Drawn by
+`python -m src.make_figures` from the saved `results/<model>/test_predictions.csv` and `test_answers.csv`; no model is
+fitted or re-run to make the figure, and the areas in the legend are the numbers of Table 2. The three curves of
+Approach B lie above those of Approach A over almost the whole range, and the seed rule is a two-point curve because
+it gives every pair one of only two probabilities [`src/make_figures.py`; NOTES 2026-12-18].
+
+**Final predictor of the team.** Our answer to the task is **the plain mean of the probabilities of M1
+(`m1_features_gbm`) and M3 (`m3_complementarity_cnn`)**, fitted on the 6512 train rows, threshold 0.5 when a hard
+decision is needed. **The choice does not rest on the test set.** It rests on the site-grouped CV inside train, which
+was known long before the test file was downloaded: 0.8675 ROC-AUC for the mean of M1 and M3 against 0.7938 for
+`xgb_AB_tuned`, the best model of Approach A — a gap of about 0.07, roughly eight times the fold-to-fold sd of either
+number, and large enough that the *weakest* of the five Approach B folds (0.8584) is still above the *strongest*
+Approach A fold (0.8015), so the ordering does not depend on how the folds are paired up
+(`results/petros_site_grouped_cv/combination_cv_folds.csv`, `results/tuning/cv_scores.csv`). Both members had frozen
+their models and declared their main model in `NOTES.md` (2026-12-11 and 2026-12-14) before the one test run, and
+nothing was changed afterwards. The test set
+then **confirms** that ordering rather than creating it (0.8866 against 0.8283), which is exactly the role a test set
+should have [NOTES 2026-12-11, 2026-12-14, 2026-12-18; Tables 1-3].
+
 ## 7. Data structure and limitations (both approaches)
 
-- **Sites repeat.** Train has 3598 different sites; 75.2% of the rows share their site with another row, and 98.8%
-  share their miRNA [NOTES 2026-12-11, leakage check].
+- **Sites repeat.** The 6512 train rows have 3598 different sites (the full official train file of 8140 rows has
+  3933); 75.2% of the rows share their site with another row, and 98.8% share their miRNA [NOTES 2026-12-11, leakage
+  check; NOTES 2026-12-18, descriptive check].
 - **Rows with the same site tend to have the opposite label.** The label share of the other rows with the same site,
   used as a predictor, gives a leave-one-out ROC-AUC of 0.109 (0.484 with shuffled labels); for the miRNA 0.347 (0.499)
   [NOTES 2026-12-11, leakage check].
@@ -213,7 +256,8 @@ split; each model writes `validation_predictions.csv` and `validation_answers.cs
 the scripts of Approach A (`src.seed_table`, `src.run_trees`, `src.leakage_check`, `src.grouped_cv`,
 `src.group_b_parts`, `src.group_c_checks`, `src.validation_seen_sites`, `src.tune_trees`) are listed there in order;
 the one-time test run is `python -m src.final_test --confirm`, to be run only together, after the models are frozen
-[README]. The commands for Approach B
+[README]. The figures of this report are redrawn from the saved result files with `python -m src.make_figures`, which
+fits nothing [`src/make_figures.py`]. The commands for Approach B
 (`python -m mirtar.train --model m1_features_gbm --oof 5 --cv split site`, the same for `m3_complementarity_cnn`; settings
 in `configs/models.yaml`; evaluator `mirna_eval/`) are in [docs/report_petros.md](docs/report_petros.md) and NOTES 2026-12-14.
 
@@ -236,4 +280,38 @@ From the commits on `main` and `NOTES.md`.
 | Tests of the models and the evaluator; test that the split equals `data.get_split()` | Petros | commit 31b1c80; NOTES 2026-12-14 |
 | New requirements, NOTES entry, fixes after review | Petros | commits 853b373, 43faaa9; NOTES 2026-12-14 |
 | Site-grouped CV of M1, M3 and their mean, pre-test NOTES entry, report section of Approach B | Petros | NOTES 2026-12-14; docs/report_petros.md |
-| Joint test run, comparison and this report | Both | *to be done* |
+| Joint report (skeleton and Approach A parts), `src/final_test.py` extended to the models of both members, and the one test run of 2026-12-18 with its NOTES entries and Sections 6-7 | Vasilis | commits 6408eaf, ce62b9c, 5dc5dc9, 140ed55, 20a9580, abc9b87, bbd3529, 9467f98; NOTES 2026-12-16, 2026-12-17, 2026-12-18 |
+| Report section of Approach B, the check that both site-grouped CVs use the same folds, the Approach B cells of Table 1, and the review of the joint test script | Petros | commits 2dd19d3, 8aa754d, 43faaa9; review of PR 15 (wording fix 8c87e88); NOTES 2026-12-15, 2026-12-17 |
+
+## 10. Conclusion
+
+**What we learned.** First, *there is a lot of signal beyond the canonical seed*. The seed rule alone reaches
+ROC-AUC 0.6379 on the test set, and 84.8% of the train rows have no canonical match at all (Figure 1); adding
+non-canonical seeds and one ungapped alignment score raises the same logistic regression from 0.628 to 0.789 in CV,
+and representing the full pairing as a grid (Approach B) gains another 0.06 on the test set. The ordering
+rule < hand-made features < learned pair representation held in the site-grouped CV, on validation and on the test
+set alike [Sections 3, 5, 6].
+
+Second, *the structure of the data decides what a score means*. The same site appears in many rows with opposite
+labels, 75.4% of the random validation rows share a site with train, and the single yes/no "site seen in train" would
+already give about 0.65-0.67 on validation. A model that recognises sites can therefore look good for a reason that
+does not survive on new sites [Section 7].
+
+Third, and following from the second, *the site-grouped CV was the right measure*. It was the one estimate built for
+"new sites, known miRNAs", and the official test set turned out to be exactly that: not one test row shares a site
+with train, while 99.8% share their miRNA. No model fell when it moved from the grouped CV to the test set, while the
+random validation split kept flattering the wrong things. Fixing the choice rule and the main models in `NOTES.md`
+before the test run is what makes the test number an estimate rather than a selection [Sections 6, 7].
+
+**With more time we would:**
+- **Put error bars on the test numbers.** The ±0.025 in Section 6 is a rough guess. A bootstrap that resamples whole
+  miRNAs (Petros's `mirna_eval/` already does this) would turn "the ranking is clear, the exact gap is not" into a
+  measured statement, and would say whether the 0.0007 between `xgb_AB_tuned` and `logreg_AB` is noise, as we suspect.
+- **Test on negatives made a different way.** Every row we ever trained or tested on has miRBench's synthetic
+  negatives, so part of what all six models learned may be "real site vs. generated site". Negatives drawn differently,
+  or a second dataset, would show how much of the 0.8866 is really about binding.
+- **Combine the two approaches instead of comparing them.** M1 and M3 already gain from being averaged (0.8788 and
+  0.8667 alone, 0.8866 together), and the two approaches describe a pair in different ways, so a mean over all of
+  them, or the group A+B features handed to M1, is the first thing worth trying — fitted and chosen on the
+  site-grouped CV, without touching the test set again. How much the two approaches actually disagree on single rows
+  was never measured, and that measurement would come first.
