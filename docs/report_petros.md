@@ -1,9 +1,9 @@
 # Pairing-based models for miRNA-target prediction: gradient boosting on features, a cross-attention network and a base-pair-grid CNN
 
-*Author: Petros Kogios. DRAFT, individual part of the group report. Every number has a source in square brackets:
+*Author: Petros Kogios. Individual part of the group report. Every number has a source in square brackets:
 an experiment (E1-E9) of `docs/petros_experiments.md`, a decision (D1-D13) of `docs/petros_decisions.md`, or a file under
 `results/`. CV = 5-fold cross-validation inside the 6,512 training rows. All scores are ROC-AUC on the 1,628
-validation rows unless stated. The official test set has not been used.*
+validation rows unless stated. The official test set was used once, on 2026-12-18, in the joint run (Section 5).*
 
 ## 1. Approach
 
@@ -18,7 +18,7 @@ columns are never read [README, D5]. The three models differ in how much biology
 
 **Main model: the plain mean of the M1 and M3 probabilities** (`ensemble_mean_m1m3`), with no fitted weights.
 M1, M2 and M3 alone are reference models. The choice was suggested by validation scores and then re-checked
-inside the training part (Section 3, [D13, E6, E8]).
+inside the training part (Section 3, [D13, E6, E8]). It was named before the test run [NOTES 2026-12-14].
 
 Two design choices come from the data. First, the 20% validation split is the one of the course example
 (same rows), and we also report a `group` split where no miRNA seed family (nt 2-8) is on both sides, because
@@ -42,9 +42,9 @@ Two design choices come from the data. First, the 20% validation split is the on
   with 5-fold out-of-fold predictions inside the training part, once with the usual folds and once with site-grouped
   folds (Vasilis's rule and code, copied into `mirtar/sites.py`). The rule, fixed before the run: a drop of more than
   0.02 means site memorisation [D11, E8]. This is a practical rule, not a statistical test.
-- **Tests and reviews.** 79 automated tests of my part in my repository (evaluator, features at both ends of the
-  target, training, prediction, the guard that refuses official test samples without `--allow-test`); in this
-  repository the whole suite is 513 tests (508 without the train file) [`tests/`]. The code went through three rounds of independent review; the issues found
+- **Tests and reviews.** The automated tests of my part (evaluator, features at both ends of the target, training,
+  prediction, the guard that refuses official test samples without `--allow-test`) are in `tests/`; the whole suite of
+  this repository had 530 passing tests when the joint test run was prepared [`tests/`; NOTES 2026-12-16]. The code went through three rounds of independent review; the issues found
   (early stopping on validation, a missed seed register, edge cases in the bootstrap) were fixed and the affected
   results re-run [E7, D10, D12].
 
@@ -63,6 +63,13 @@ Two design choices come from the data. First, the 20% validation split is the on
 | `seed_rule` (nothing learned) | 0.7377 | 0.7592 |
 | M1, composition features only | 0.7113 | 0.6996 |
 | `mirna_only` / `target_only` / `kmer_logistic` | 0.438 / 0.476 / 0.451 | 0.500 / 0.351 / - |
+
+These numbers and intervals come from my own repository, with its own library versions, and they are exploratory
+(validation was used for design choices, Section 2). The numbers that this repository reproduces are those of the dry
+run of `src/final_test.py` (6,512 train rows, 4 torch threads, model seed 0): ROC-AUC 0.8762 for the mean of M1 and
+M3, 0.8674 for M1 and 0.8585 for M3; PR-AUC 0.8867 / 0.8804 / 0.8706
+[`results/petros_dryrun_validation/`; NOTES 2026-12-17]. `REPORT.md` uses these. The differences to the table above
+are at most 0.004 and inside the seed noise [E9].
 
 **What the results say**
 
@@ -129,28 +136,61 @@ The models do not score worse on new sites. The share of positives differs a lot
 - **Seeds and clusters.** M3 on `group` and M2 have one seed only. The bootstrap resamples miRNAs, not miRNAs and
   sites together [E9, E8].
 - **The synthetic negatives.** Whatever the models learn is learned against negatives built from other miRNA
-  families' targets; performance on real unbound sites is not measured. Whether the official test set shares sites
-  or miRNAs with train is not known to us.
-- **Our M1 scores 0.87 on the shared validation split while Vasilis's best model scores 0.78.** Both use the same
-  split and the same three input columns. Site memorisation does not explain the gap (Tables 2 and 3). A possible
+  families' targets; performance on real unbound sites is not measured. The official test set shares practically no
+  site with train (0 of 1,018 rows have the same site, 5 a similar one), but 99.8% of its rows have a miRNA that is
+  also in train [NOTES 2026-12-18].
+- **Our M1 scores 0.87 on the shared validation split while Vasilis's best model scores 0.78; on the test set the
+  gap is smaller but remains (0.8788 against 0.8283).** Both use the same split and the same three input columns.
+  Site memorisation does not explain the gap (Tables 2 and 3), and the test set, which shares no site with train,
+  shows a gap as well. A possible
   reason is the richer pairing features of M1 (best diagonal, pairing beyond the seed), but this was not tested.
 - `hpc/` (SLURM template) was never run.
 
 ## 5. Test results
 
-*To be filled after the joint test run.* Protocol, fixed before the run [README, D7, D9]: the main model is the mean
-of M1 and M3, M1 and M3 are reported next to it, every model fitted only on the training part, threshold 0.5,
-`scripts/final_test.sh` run once, after the frozen models are recorded with their hashes.
+The official test set was evaluated **once**, on 2026-12-18, in the joint run of `python -m src.final_test --confirm`,
+which Vasilis ran on his computer. Every model was fitted only on the 6,512 train rows (M1 and M3 keep 676 of them back
+as the stopping set), with threshold 0.5 and model seed 0, and nothing was changed after the results [NOTES 2026-12-18].
+My models were fixed before the run [NOTES 2026-12-14]. They were trained again inside `src/final_test.py` and not
+loaded from saved files; the dry run showed that this is reproducible bit by bit [NOTES 2026-12-17]. The test set has
+1,018 rows, 48.6% of them positive.
+
+**Table 4.** Test scores of my models, and `xgb_AB_tuned` of Vasilis for comparison. The 95% interval of ROC-AUC resamples
+whole miRNAs (202 clusters) [`results/<model>/test_metrics.json`; NOTES 2026-12-18].
+
+| Model | ROC-AUC [95%] | PR-AUC | Accuracy | F1 | Log loss |
+|---|---|---|---|---|---|
+| **mean of M1 and M3 (main)** | **0.8866** [0.859, 0.909] | **0.8929** | 0.8055 | 0.7967 | **0.4249** |
+| M1 | 0.8788 [0.853, 0.901] | 0.8861 | **0.8114** | **0.7979** | 0.4314 |
+| M3 | 0.8667 [0.835, 0.893] | 0.8745 | 0.7760 | 0.7683 | 0.4558 |
+| `xgb_AB_tuned` (Vasilis) | 0.8283 [0.795, 0.856] | 0.8406 | 0.7475 | 0.7128 | 0.5070 |
+
+**What the test says**
+
+- **The ranking is the same as in the site-grouped CV and on validation:** the mean of M1 and M3, then M1, then M3.
+  The mean is about 0.058 ROC-AUC above `xgb_AB_tuned` (+0.0584 [0.039, 0.079], p = 0.0002, resampling miRNAs).
+- **The test does not decide between the mean and M1.** Mean minus M1 is +0.0078 [-0.0005, +0.0154], p = 0.06, and M1 on
+  its own has the better accuracy and F1. The case for the mean is the cross-validation inside train, where it beats M1
+  and M3 in 5 of 5 folds [E8]; M1 alone is a simpler alternative of comparable quality.
+- **It does not say which representation is better either.** M1 minus M3 is +0.0121 [-0.0028, +0.0304], p = 0.12.
+- **The test set looks like the site-grouped CV, not like the random validation split:** no row has the same site as a
+  train row [NOTES 2026-12-18]. So the worry that M1 and M3 only recognise sites does not apply to these numbers, and
+  all scores are higher than the site-grouped CV (0.8866 against 0.8675 for the mean). Two untested reasons are that the
+  final models are fitted on more rows than a CV model and that 1,018 rows give an uncertainty of about 0.02.
+- **What is not pre-registered:** the main model of my part was named before the run; the choice of the mean of M1 and M3
+  as the final predictor of the team, over `xgb_AB_tuned`, was not fixed in advance (`REPORT.md`, Section 6).
+- The intervals resample miRNAs, not miRNAs and sites together. They were computed with `mirna_eval`, which gives
+  exactly the same point estimates as `src/evaluate.py` [NOTES 2026-12-18].
 
 ## 6. Contribution
 
 *Petros Kogios (this part):* the three models and their feature, pairing and splitting code; the independent
-evaluator; the shortcut checks and the site-memorisation check; the ensemble; 76 tests; the experiment log and decision
+evaluator; the shortcut checks and the site-memorisation check; the ensemble; the tests; the experiment log and decision
 log. Reviewed by independent AI reviewers over three rounds; their findings were fixed by me
-and are listed in `docs/experiments.md` (E7) and `docs/decisions.md` (D10-D13).
+and are listed in `docs/petros_experiments.md` (E7) and `docs/petros_decisions.md` (D10-D13).
 
-*Vasilis Karouanas:* to be written by him (his models, the leakage analysis that found the repeated sites, the
-site-grouped CV code and the shared repository rules).
+*Vasilis Karouanas:* see Section 9 of `REPORT.md`. He also ran the official test run and computed the intervals over
+miRNAs with my evaluator.
 
 *Where the code is:* the code, evaluator and tests of my part are in this repository (PR 10 and 11, approved and merged
 by Vasilis). The full history, experiments and decisions of my part are also in the public repository
