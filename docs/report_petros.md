@@ -156,7 +156,8 @@ loaded from saved files; the dry run showed that this is reproducible bit by bit
 1,018 rows, 48.6% of them positive.
 
 **Table 4.** Test scores of my models, and `xgb_AB_tuned` of Vasilis for comparison. The 95% interval of ROC-AUC resamples
-whole miRNAs (202 clusters) [`results/<model>/test_metrics.json`; NOTES 2026-12-18].
+whole miRNAs (202 clusters) [point estimates: `results/<model>/test_metrics.json`; intervals:
+`results/test_confidence/mirna_cluster/`; NOTES 2026-12-18].
 
 | Model | ROC-AUC [95%] | PR-AUC | Accuracy | F1 | Log loss |
 |---|---|---|---|---|---|

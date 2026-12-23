@@ -355,9 +355,9 @@ only files that are already in `results/` and fit nothing [`src/make_figures.py`
 For Approach B, `src/final_test.py` trains M1 and M3 itself, so the one test run above reproduces them. The separate
 out-of-fold runs are `python -m mirtar.train --model m1_features_gbm --oof 5 --cv split site` and the same for
 `m3_complementarity_cnn` (settings in `configs/models.yaml`, independent evaluator in `mirna_eval/`) [NOTES
-2026-12-14]. Note that the protocol in [docs/report_petros.md](docs/report_petros.md) names `scripts/final_test.sh`:
-that script belongs to Petros's own repository `pkogios/mirna-target` and is **not** part of this repository, where
-the joint `src/final_test.py` replaced it.
+2026-12-14]. The `scripts/` and `hpc/` paths of Petros's logs in `docs/` belong to his own repository
+`pkogios/mirna-target` and are **not** part of this repository, where the joint `src/final_test.py` does that work;
+[docs/report_petros.md](docs/report_petros.md) says the same since its update of 2026-12-21.
 
 ## 9. Contributions
 
